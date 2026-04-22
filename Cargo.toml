@@ -1,0 +1,81 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/arrow-data",
+    "crates/simd-engine",
+    "crates/actor-model",
+    "crates/shared-memory",
+    "crates/mvcc",
+    "crates/storage",
+    "crates/gpu-accel",
+    "crates/distributed",
+    "crates/backtest-engine",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75.0"
+
+[workspace.dependencies]
+# Apache Arrow 相关
+arrow = { version = "51.0.0", features = ["ipc", "simd"] }
+arrow-schema = "51.0.0"
+parquet = { version = "51.0.0", features = ["arrow"] }
+
+# 内存映射
+memmap2 = "0.9.4"
+
+# 无锁数据结构
+crossbeam = { version = "0.8.4", features = ["std"] }
+crossbeam-channel = "0.5.12"
+loom = "0.7.1"
+
+# SIMD
+packed_simd = { version = "0.3.8", package = "packed_simd_2" }
+
+# 共享内存
+shared_memory = "0.12.4"
+shmem = "0.2.1"
+
+# 序列化
+serde = { version = "1.0.203", features = ["derive"] }
+bincode = "1.3.3"
+rmp-serde = "1.1.2"
+
+# 多进程
+tokio = { version = "1.37.0", features = ["full"] }
+async-trait = "0.1.80"
+
+# Tauri
+tauri = "2.0.0-beta"
+tauri-build = "2.0.0-beta"
+
+# GPU 加速
+wgpu = "0.19.3"
+bytemuck = { version = "1.14.3", features = ["derive"] }
+
+# 分布式
+tonic = "0.11.0"
+prost = "0.12.4"
+raft = "0.9.0"
+
+# 工具类
+thiserror = "1.0.58"
+anyhow = "1.0.82"
+log = "0.4.21"
+env_logger = "0.11.3"
+chrono = { version = "0.4.38", features = ["serde"] }
+uuid = { version = "1.8.0", features = ["v4", "serde"] }
+parking_lot = "0.12.1"
+dashmap = "5.5.3"
+ahash = "0.8.11"
+num-traits = "0.2.18"
+num_cpus = "1.16.0"
+rand = "0.8.5"
+statrs = "0.16.0"
+
+# 并行计算
+rayon = "1.8.1"
+futures = "0.3.30"
