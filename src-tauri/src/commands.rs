@@ -1,9 +1,10 @@
 use crate::*;
 use chrono::{DateTime, Utc};
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tauri::{State, Window};
+use tauri::{Emitter, State, Window};
 use uuid::Uuid;
 
 #[tauri::command]
@@ -60,11 +61,18 @@ pub async fn start_backtest(
     let window_clone = window.clone();
     
     tokio::spawn(async move {
-        if let Err(e) = run_backtest_task(state_clone, window_clone, backtest_id).await {
-            if let Some(mut backtest) = state.backtests.get_mut(&backtest_id) {
+        if let Err(e) = run_backtest_task(state_clone.clone(), window_clone.clone(), backtest_id).await {
+            if let Some(mut backtest) = state_clone.backtests.get_mut(&backtest_id) {
                 backtest.status = BacktestStatus::Error;
                 backtest.error = Some(e.to_string());
             }
+            let _ = window_clone.emit(
+                "backtest-error",
+                BacktestErrorEvent {
+                    backtest_id,
+                    error: e.to_string(),
+                },
+            );
         }
     });
     
@@ -75,7 +83,7 @@ async fn run_backtest_task(
     state: AppState,
     window: Window,
     backtest_id: Uuid,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     for i in 0..=100 {
         tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
         
@@ -299,13 +307,14 @@ pub fn get_data_series(
     let mut points = Vec::new();
     let mut price = 100.0;
     
+    let mut rng = rand::thread_rng();
     for i in 0..100 {
-        let change = (rand::random::<f64>() - 0.5) * 0.05;
+        let change = (rng.gen::<f64>() - 0.5) * 0.05;
         let open = price;
         let close = open * (1.0 + change);
-        let high = open.max(close) * (1.0 + rand::random::<f64>() * 0.01);
-        let low = open.min(close) * (1.0 - rand::random::<f64>() * 0.01);
-        let volume = (rand::random::<u64>() % 1000000) + 10000;
+        let high = open.max(close) * (1.0 + rng.gen::<f64>() * 0.01);
+        let low = open.min(close) * (1.0 - rng.gen::<f64>() * 0.01);
+        let volume = (rng.gen::<u64>() % 1000000) + 10000;
         
         points.push(DataPoint {
             timestamp: format!("2024-01-{:02}", i + 1),
@@ -446,6 +455,12 @@ pub struct BacktestProgressEvent {
 pub struct BacktestCompletedEvent {
     pub backtest_id: Uuid,
     pub success: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BacktestErrorEvent {
+    pub backtest_id: Uuid,
+    pub error: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

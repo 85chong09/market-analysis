@@ -4,45 +4,37 @@ use arrow::ipc::writer::FileWriter;
 use arrow::record_batch::RecordBatch;
 use memmap2::Mmap;
 use std::fs::File;
+use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
 pub struct MemoryMappedArrowFile {
     path: String,
-    mmap: Mmap,
-    reader: Option<FileReader<std::io::Cursor<Mmap>>>,
+    data: Vec<u8>,
 }
 
 impl MemoryMappedArrowFile {
     pub fn new(path: &Path) -> Result<Self> {
         let file = File::open(path)?;
         let mmap = unsafe { Mmap::map(&file)? };
-        
-        let cursor = std::io::Cursor::new(mmap.clone());
-        let reader = FileReader::try_new(cursor, None)?;
+        let data: Vec<u8> = mmap.as_ref().to_vec();
         
         Ok(Self {
             path: path.to_string_lossy().into_owned(),
-            mmap,
-            reader: Some(reader),
+            data,
         })
     }
     
     pub fn from_bytes(data: Vec<u8>) -> Result<Self> {
-        let mmap = Mmap::from(data);
-        let cursor = std::io::Cursor::new(mmap.clone());
-        let reader = FileReader::try_new(cursor, None)?;
-        
         Ok(Self {
             path: String::from("memory"),
-            mmap,
-            reader: Some(reader),
+            data,
         })
     }
     
     pub fn read_all_batches(&mut self) -> Result<Vec<RecordBatch>> {
-        let reader = self.reader.take()
-            .ok_or_else(|| ArrowDataError::DataNotLoaded("Reader already consumed".into()))?;
+        let cursor = Cursor::new(&self.data);
+        let mut reader = FileReader::try_new(cursor, None)?;
         
         let batches: Result<Vec<RecordBatch>> = reader
             .map(|batch| batch.map_err(ArrowDataError::Arrow))
@@ -52,19 +44,17 @@ impl MemoryMappedArrowFile {
     }
     
     pub fn schema(&self) -> Result<Arc<arrow::datatypes::Schema>> {
-        if let Some(reader) = &self.reader {
-            Ok(reader.schema())
-        } else {
-            Err(ArrowDataError::DataNotLoaded("Reader not available".into()))
-        }
+        let cursor = Cursor::new(&self.data);
+        let reader = FileReader::try_new(cursor, None)?;
+        Ok(reader.schema())
     }
     
     pub fn len(&self) -> usize {
-        self.mmap.len()
+        self.data.len()
     }
     
     pub fn is_empty(&self) -> bool {
-        self.mmap.is_empty()
+        self.data.is_empty()
     }
     
     pub fn path(&self) -> &str {
@@ -90,7 +80,7 @@ pub fn write_arrow_file(batches: &[RecordBatch], path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn create_mmap_from_batches(batches: &[RecordBatch]) -> Result<Mmap> {
+pub fn create_mmap_from_batches(batches: &[RecordBatch]) -> Result<Vec<u8>> {
     let temp_dir = tempfile::tempdir()?;
     let temp_path = temp_dir.path().join("temp.arrow");
     
@@ -98,6 +88,7 @@ pub fn create_mmap_from_batches(batches: &[RecordBatch]) -> Result<Mmap> {
     
     let file = File::open(&temp_path)?;
     let mmap = unsafe { Mmap::map(&file)? };
+    let data: Vec<u8> = mmap.as_ref().to_vec();
     
-    Ok(mmap)
+    Ok(data)
 }

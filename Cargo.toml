@@ -1,15 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/arrow-data",
-    "crates/simd-engine",
-    "crates/actor-model",
-    "crates/shared-memory",
-    "crates/mvcc",
-    "crates/storage",
-    "crates/gpu-accel",
-    "crates/distributed",
-    "crates/backtest-engine",
     "src-tauri",
 ]
 
@@ -20,7 +11,7 @@ rust-version = "1.75.0"
 
 [workspace.dependencies]
 # Apache Arrow 相关
-arrow = { version = "51.0.0", features = ["ipc", "simd"] }
+arrow = { version = "51.0.0", features = ["ipc"] }
 arrow-schema = "51.0.0"
 parquet = { version = "51.0.0", features = ["arrow"] }
 
@@ -31,9 +22,6 @@ memmap2 = "0.9.4"
 crossbeam = { version = "0.8.4", features = ["std"] }
 crossbeam-channel = "0.5.12"
 loom = "0.7.1"
-
-# SIMD
-packed_simd = { version = "0.3.8", package = "packed_simd_2" }
 
 # 共享内存
 shared_memory = "0.12.4"
@@ -48,25 +36,28 @@ rmp-serde = "1.1.2"
 tokio = { version = "1.37.0", features = ["full"] }
 async-trait = "0.1.80"
 
-# Tauri
-tauri = "2.0.0-beta"
-tauri-build = "2.0.0-beta"
+# Tauri 2.0
+tauri = "2.0.0"
+tauri-build = "2.0.0"
+tauri-plugin-shell = "2.0.0"
+tauri-plugin-dialog = "2.0.0"
+tauri-plugin-fs = "2.0.0"
 
-# GPU 加速
-wgpu = "0.19.3"
-bytemuck = { version = "1.14.3", features = ["derive"] }
+# GPU 加速 (可选，暂不启用)
+# wgpu = "0.19.3"
+# bytemuck = { version = "1.14.3", features = ["derive"] }
 
-# 分布式
-tonic = "0.11.0"
-prost = "0.12.4"
-raft = "0.9.0"
+# 分布式 (可选，暂不启用)
+# tonic = "0.11.0"
+# prost = "0.12.4"
+# raft = "0.7.0"
 
 # 工具类
 thiserror = "1.0.58"
 anyhow = "1.0.82"
 log = "0.4.21"
 env_logger = "0.11.3"
-chrono = { version = "0.4.38", features = ["serde"] }
+chrono = { version = "=0.4.37", features = ["serde"] }
 uuid = { version = "1.8.0", features = ["v4", "serde"] }
 parking_lot = "0.12.1"
 dashmap = "5.5.3"

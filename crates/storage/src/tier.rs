@@ -49,7 +49,7 @@ impl StorageTier {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct TierStats {
     pub tier: StorageTier,
     pub total_bytes: u64,

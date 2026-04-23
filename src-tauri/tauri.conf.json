@@ -35,16 +35,5 @@
       "icons/icon.ico"
     ]
   },
-  "plugins": {
-    "shell": {
-      "open": true
-    },
-    "dialog": {
-      "open": true,
-      "save": true
-    },
-    "fs": {
-      "scope": ["$APPDATA/**", "$DOCUMENT/**", "$DOWNLOAD/**"]
-    }
-  }
+  "plugins": {}
 }

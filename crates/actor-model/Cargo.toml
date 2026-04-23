@@ -9,6 +9,8 @@ crossbeam-channel = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 serde = { workspace = true }
+serde_bytes = "0.11"
+bincode = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 log = { workspace = true }

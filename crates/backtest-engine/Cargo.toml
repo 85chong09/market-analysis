@@ -6,10 +6,6 @@ edition = "2021"
 [dependencies]
 arrow-data = { path = "../arrow-data" }
 simd-engine = { path = "../simd-engine" }
-actor-model = { path = "../actor-model" }
-shared-memory = { path = "../shared-memory" }
-mvcc = { path = "../mvcc" }
-storage = { path = "../storage" }
 
 arrow = { workspace = true }
 serde = { workspace = true }
