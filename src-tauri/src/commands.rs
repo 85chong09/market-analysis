@@ -495,3 +495,224 @@ pub struct DataPoint {
     pub close: f64,
     pub volume: u64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaveDataSourceRequest {
+    pub id: Option<Uuid>,
+    pub name: String,
+    pub description: String,
+    pub usage_type: DataSourceUsage,
+    pub config: serde_json::Value,
+    pub script: String,
+}
+
+#[tauri::command]
+pub fn get_datasource_list(
+    state: State<'_, Arc<AppState>>,
+    usage_type: Option<String>,
+) -> Vec<DataSourceListItem> {
+    state
+        .datasources
+        .iter()
+        .filter(|entry| {
+            if let Some(ref ut) = usage_type {
+                match ut.as_str() {
+                    "backtest" => entry.usage_type == DataSourceUsage::Backtest,
+                    "live" => entry.usage_type == DataSourceUsage::Live,
+                    _ => true,
+                }
+            } else {
+                true
+            }
+        })
+        .map(|entry| DataSourceListItem {
+            id: entry.id,
+            name: entry.name.clone(),
+            description: entry.description.clone(),
+            source_type: entry.source_type.clone(),
+            usage_type: entry.usage_type.clone(),
+            status: entry.status.clone(),
+            last_test_at: entry.last_test_at.map(|t| t.to_rfc3339()),
+            last_error: entry.last_error.clone(),
+            created_at: entry.created_at.to_rfc3339(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn get_datasource(
+    state: State<'_, Arc<AppState>>,
+    id: Uuid,
+) -> Result<DataSource, String> {
+    state
+        .datasources
+        .get(&id)
+        .map(|entry| entry.clone())
+        .ok_or_else(|| format!("DataSource not found: {}", id))
+}
+
+#[tauri::command]
+pub fn save_datasource(
+    state: State<'_, Arc<AppState>>,
+    request: SaveDataSourceRequest,
+) -> Result<Uuid, String> {
+    let id = request.id.unwrap_or_else(Uuid::new_v4);
+    let now = Utc::now();
+    
+    let existing = state.datasources.get(&id);
+    let source_type = existing
+        .map(|e| e.source_type.clone())
+        .unwrap_or(DataSourceType::Custom);
+    let created_at = existing
+        .map(|e| e.created_at)
+        .unwrap_or(now);
+    
+    let datasource = DataSource {
+        id,
+        name: request.name,
+        description: request.description,
+        source_type,
+        usage_type: request.usage_type,
+        config: request.config,
+        script: request.script,
+        status: ConnectionStatus::Unknown,
+        last_test_at: None,
+        last_error: None,
+        created_at,
+        updated_at: now,
+    };
+    
+    state.datasources.insert(id, datasource);
+    
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn delete_datasource(
+    state: State<'_, Arc<AppState>>,
+    id: Uuid,
+) -> Result<(), String> {
+    let entry = state
+        .datasources
+        .get(&id)
+        .ok_or_else(|| format!("DataSource not found: {}", id))?;
+    
+    if entry.source_type == DataSourceType::Builtin {
+        return Err("Cannot delete builtin datasource".to_string());
+    }
+    
+    state.datasources.remove(&id);
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn test_datasource_connection(
+    state: State<'_, Arc<AppState>>,
+    id: Uuid,
+    script: Option<String>,
+) -> Result<ConnectionTestResult, String> {
+    let datasource = state
+        .datasources
+        .get(&id)
+        .ok_or_else(|| format!("DataSource not found: {}", id))?;
+    
+    let script_to_run = script.unwrap_or_else(|| datasource.script.clone());
+    
+    let result = execute_python_script(&script_to_run).await;
+    
+    drop(datasource);
+    
+    if let Some(mut ds) = state.datasources.get_mut(&id) {
+        ds.last_test_at = Some(Utc::now());
+        if result.success {
+            ds.status = ConnectionStatus::Connected;
+            ds.last_error = None;
+        } else {
+            ds.status = ConnectionStatus::Error;
+            ds.last_error = Some(result.message.clone());
+        }
+        ds.updated_at = Utc::now();
+    }
+    
+    Ok(result)
+}
+
+async fn execute_python_script(script: &str) -> ConnectionTestResult {
+    let temp_dir = match std::env::temp_dir().to_str() {
+        Some(dir) => dir.to_string(),
+        None => {
+            return ConnectionTestResult {
+                success: false,
+                message: "Failed to get temp directory".to_string(),
+                output: String::new(),
+            };
+        }
+    };
+    
+    let script_path = format!("{}/datasource_test_{}.py", temp_dir, uuid::Uuid::new_v4());
+    
+    if let Err(e) = std::fs::write(&script_path, script) {
+        return ConnectionTestResult {
+            success: false,
+            message: format!("Failed to write script: {}", e),
+            output: String::new(),
+        };
+    }
+    
+    let output = tokio::process::Command::new("python")
+        .arg(&script_path)
+        .output()
+        .await;
+    
+    let _ = std::fs::remove_file(&script_path);
+    
+    match output {
+        Ok(output) => {
+            let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+            let combined_output = format!("STDOUT:\n{}\n\nSTDERR:\n{}", stdout, stderr);
+            
+            if output.status.success() && stdout.trim().contains("SUCCESS") {
+                ConnectionTestResult {
+                    success: true,
+                    message: "Connection successful".to_string(),
+                    output: combined_output,
+                }
+            } else {
+                let error_msg = if stdout.contains("FAILED:") {
+                    stdout
+                        .lines()
+                        .find(|l| l.starts_with("FAILED:"))
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| "Connection failed".to_string())
+                } else if !stderr.is_empty() {
+                    stderr.lines().next().unwrap_or("Unknown error").to_string()
+                } else {
+                    "Connection failed".to_string()
+                };
+                
+                ConnectionTestResult {
+                    success: false,
+                    message: error_msg,
+                    output: combined_output,
+                }
+            }
+        }
+        Err(e) => {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                ConnectionTestResult {
+                    success: false,
+                    message: "Python not found in PATH. Please install Python and add it to PATH.".to_string(),
+                    output: format!("IO Error: {}", e),
+                }
+            } else {
+                ConnectionTestResult {
+                    success: false,
+                    message: format!("Failed to execute Python: {}", e),
+                    output: format!("IO Error: {}", e),
+                }
+            }
+        }
+    }
+}

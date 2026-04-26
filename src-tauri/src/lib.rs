@@ -19,6 +19,8 @@ pub struct AppState {
     #[serde(skip)]
     pub symbols: DashMap<String, SymbolInfo>,
     #[serde(skip)]
+    pub datasources: DashMap<Uuid, DataSource>,
+    #[serde(skip)]
     pub event_counter: AtomicU64,
 }
 
@@ -28,18 +30,130 @@ impl AppState {
             .unwrap_or_else(|| PathBuf::from("."))
             .join("market-analysis");
         
-        Arc::new(Self {
-            data_dir,
+        let state = Arc::new(Self {
+            data_dir: data_dir.clone(),
             backtests: DashMap::new(),
             strategies: DashMap::new(),
             symbols: DashMap::new(),
+            datasources: DashMap::new(),
             event_counter: AtomicU64::new(0),
-        })
+        });
+        
+        let _ = initialize_default_datasources(&state);
+        
+        state
     }
     
     pub fn next_event_id(&self) -> u64 {
         self.event_counter.fetch_add(1, Ordering::SeqCst)
     }
+}
+
+fn initialize_default_datasources(state: &Arc<AppState>) -> Result<(), Box<dyn std::error::Error>> {
+    let akshare = DataSource {
+        id: Uuid::new_v4(),
+        name: "AkShare".to_string(),
+        description: "开源财经数据接口库".to_string(),
+        source_type: DataSourceType::Builtin,
+        usage_type: DataSourceUsage::Backtest,
+        config: serde_json::json!({
+            "timeout": 30,
+            "retry_times": 3
+        }),
+        script: r#"try:
+    import akshare as ak
+    df = ak.stock_zh_a_spot_em()
+    if len(df) > 0:
+        print('SUCCESS')
+    else:
+        print('FAILED: No data returned')
+except ImportError as e:
+    print(f'FAILED: AkShare not installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')
+"#.to_string(),
+        status: ConnectionStatus::Unknown,
+        last_test_at: None,
+        last_error: None,
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+    };
+    
+    let baostock = DataSource {
+        id: Uuid::new_v4(),
+        name: "Baostock".to_string(),
+        description: "证券宝股票数据接口".to_string(),
+        source_type: DataSourceType::Builtin,
+        usage_type: DataSourceUsage::Backtest,
+        config: serde_json::json!({
+            "timeout": 30
+        }),
+        script: r#"try:
+    import baostock as bs
+    lg = bs.login()
+    if lg.error_code == '0':
+        rs = bs.query_history_k_data_plus("sh.000001", "date,code,open", start_date='2024-01-01', end_date='2024-01-31', frequency="d", adjustflag="3")
+        if rs.error_code == '0':
+            print('SUCCESS')
+        else:
+            print(f'FAILED: {rs.error_msg}')
+        bs.logout()
+    else:
+        print(f'FAILED: Login failed - {lg.error_msg}')
+except ImportError as e:
+    print(f'FAILED: Baostock not installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')
+"#.to_string(),
+        status: ConnectionStatus::Unknown,
+        last_test_at: None,
+        last_error: None,
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+    };
+    
+    let ashare = DataSource {
+        id: Uuid::new_v4(),
+        name: "Ashare-stockAnalysis".to_string(),
+        description: "Ashare 股票数据分析库".to_string(),
+        source_type: DataSourceType::Builtin,
+        usage_type: DataSourceUsage::Backtest,
+        config: serde_json::json!({
+            "cache_enabled": true,
+            "cache_ttl": 3600
+        }),
+        script: r#"try:
+    import tushare as ts
+    df = ts.get_realtime_quotes('000001')
+    if len(df) > 0:
+        print('SUCCESS')
+    else:
+        print('FAILED: No data returned')
+except ImportError as e:
+    try:
+        import akshare as ak
+        df = ak.stock_zh_a_spot_em()
+        if len(df) > 0:
+            print('SUCCESS')
+        else:
+            print('FAILED: No data returned')
+    except ImportError:
+        print(f'FAILED: No data library installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')
+"#.to_string(),
+        status: ConnectionStatus::Unknown,
+        last_test_at: None,
+        last_error: None,
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+    };
+    
+    state.datasources.insert(akshare.id, akshare);
+    state.datasources.insert(baostock.id, baostock);
+    state.datasources.insert(ashare.id, ashare);
+    
+    Ok(())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,4 +330,60 @@ pub struct TierInfo {
     pub used_size_bytes: u64,
     pub object_count: usize,
     pub hit_rate: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum DataSourceUsage {
+    Backtest,
+    Live,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum DataSourceType {
+    Builtin,
+    Custom,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ConnectionStatus {
+    Connected,
+    Disconnected,
+    Unknown,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataSource {
+    pub id: Uuid,
+    pub name: String,
+    pub description: String,
+    pub source_type: DataSourceType,
+    pub usage_type: DataSourceUsage,
+    pub config: serde_json::Value,
+    pub script: String,
+    pub status: ConnectionStatus,
+    pub last_test_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub last_error: Option<String>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataSourceListItem {
+    pub id: Uuid,
+    pub name: String,
+    pub description: String,
+    pub source_type: DataSourceType,
+    pub usage_type: DataSourceUsage,
+    pub status: ConnectionStatus,
+    pub last_test_at: Option<String>,
+    pub last_error: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConnectionTestResult {
+    pub success: bool,
+    pub message: String,
+    pub output: String,
 }

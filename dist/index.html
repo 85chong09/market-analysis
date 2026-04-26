@@ -589,6 +589,16 @@
                 </a>
             </li>
             <li>
+                <a href="#" data-page="datasources">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                    数据源管理
+                </a>
+            </li>
+            <li>
                 <a href="#" data-page="strategies">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
@@ -1152,6 +1162,60 @@
             </div>
         </div>
         
+        <div id="page-datasources" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>数据源管理</h2>
+                    <p>管理回测和实盘数据源配置</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-datasource')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    新增数据源
+                </button>
+            </div>
+            
+            <div class="tabs" id="datasource-tabs">
+                <div class="tab active" onclick="switchDatasourceTab('backtest')" data-tab="backtest">回测数据源</div>
+                <div class="tab" onclick="switchDatasourceTab('live')" data-tab="live">实盘数据源</div>
+            </div>
+            
+            <div id="datasource-tab-backtest" class="datasource-tab-content">
+                <div class="card">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>状态</th>
+                                <th>名称</th>
+                                <th>类型</th>
+                                <th>描述</th>
+                                <th>最后测试</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="backtest-datasources">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="datasource-tab-live" class="datasource-tab-content hidden">
+                <div class="card">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        </svg>
+                        <p>暂无实盘数据源</p>
+                        <p class="text-sm text-gray-400 mt-2">点击"新增数据源"按钮添加实盘数据源</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
         <div id="page-settings" class="page hidden">
             <div class="page-header">
                 <h2>系统设置</h2>
@@ -1234,6 +1298,84 @@
             </div>
         </div>
     </main>
+    
+    <div id="modal-new-datasource" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3 id="datasource-modal-title">新增数据源</h3>
+                <button class="modal-close" onclick="closeModal('new-datasource')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="datasource-edit-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">数据源类型</label>
+                        <select class="form-select" id="datasource-usage">
+                            <option value="backtest">回测数据源</option>
+                            <option value="live">实盘数据源</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">数据源名称</label>
+                        <select class="form-select" id="datasource-name">
+                            <option value="">选择或自定义</option>
+                            <option value="AkShare">AkShare</option>
+                            <option value="Baostock">Baostock</option>
+                            <option value="Ashare-stockAnalysis">Ashare-stockAnalysis</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group" id="custom-name-group" style="display: none;">
+                    <label class="form-label">自定义名称</label>
+                    <input type="text" class="form-input" id="datasource-custom-name" placeholder="输入自定义数据源名称">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">描述</label>
+                    <input type="text" class="form-input" id="datasource-description" placeholder="简要描述数据源">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">配置参数 (JSON)</label>
+                    <textarea class="form-input" id="datasource-config" style="height: 100px; font-family: 'Courier New', monospace; font-size: 13px;" placeholder='{"api_key": "your_key", "timeout": 30}'></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Python 连接脚本</label>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm text-gray-400">用于测试数据源连接是否正常</span>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary" onclick="generateScript()">自动生成</button>
+                            <button class="btn btn-sm btn-secondary" onclick="uploadScript()">上传文件</button>
+                        </div>
+                    </div>
+                    <textarea class="form-input" id="datasource-script" style="height: 200px; font-family: 'Courier New', monospace; font-size: 12px;" placeholder="# 在此编写 Python 连接测试脚本
+# 脚本需要输出 'SUCCESS' 表示连接成功
+# 输出其他内容表示连接失败
+
+# 示例:
+# try:
+#     import akshare as ak
+#     df = ak.stock_zh_a_spot_em()
+#     if len(df) > 0:
+#         print('SUCCESS')
+#     else:
+#         print('FAILED: No data returned')
+# except Exception as e:
+#     print(f'FAILED: {str(e)}')"></textarea>
+                    <input type="file" id="script-upload" accept=".py" style="display: none;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-datasource')">取消</button>
+                <button class="btn btn-primary" onclick="testDatasourceConnection()">测试连接</button>
+                <button class="btn btn-success" onclick="saveDatasource()">保存</button>
+            </div>
+        </div>
+    </div>
     
     <div id="modal-new-backtest" class="modal-overlay hidden">
         <div class="modal">
@@ -1490,8 +1632,476 @@ fn on_bar(ctx: &mut Context, bar: &Bar) {
             drawSimpleChart('equity-canvas', '#3b82f6');
         }
         
+        let currentDatasourceTab = 'backtest';
+        
+        function switchDatasourceTab(tab) {
+            currentDatasourceTab = tab;
+            document.querySelectorAll('#datasource-tabs .tab').forEach(t => {
+                t.classList.remove('active');
+                if (t.dataset.tab === tab) {
+                    t.classList.add('active');
+                }
+            });
+            
+            document.querySelectorAll('.datasource-tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById('datasource-tab-' + tab).classList.remove('hidden');
+            
+            loadDatasources(tab);
+        }
+        
+        async function loadDatasources(usageType) {
+            const tbody = document.getElementById('backtest-datasources');
+            if (!tbody) return;
+            
+            try {
+                let datasources = [];
+                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    datasources = await invoke('get_datasource_list', { usageType });
+                } else {
+                    datasources = getMockDatasources();
+                }
+                
+                renderDatasources(datasources);
+            } catch (error) {
+                console.error('Failed to load datasources:', error);
+                renderDatasources(getMockDatasources());
+            }
+        }
+        
+        function getMockDatasources() {
+            return [
+                {
+                    id: '11111111-1111-1111-1111-111111111111',
+                    name: 'AkShare',
+                    description: '开源财经数据接口库',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                },
+                {
+                    id: '22222222-2222-2222-2222-222222222222',
+                    name: 'Baostock',
+                    description: '证券宝股票数据接口',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                },
+                {
+                    id: '33333333-3333-3333-3333-333333333333',
+                    name: 'Ashare-stockAnalysis',
+                    description: 'Ashare 股票数据分析库',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                }
+            ];
+        }
+        
+        function getStatusBadge(status) {
+            const statusMap = {
+                'Connected': { class: 'badge-success', text: '已连接', color: '#10b981' },
+                'Disconnected': { class: 'badge-danger', text: '已断开', color: '#ef4444' },
+                'Error': { class: 'badge-danger', text: '错误', color: '#ef4444' },
+                'Unknown': { class: 'badge-secondary', text: '未知', color: '#64748b' }
+            };
+            const s = statusMap[status] || statusMap['Unknown'];
+            return `<span class="badge ${s.class}" title="${s.text}">
+                <span style="display: inline-block; width: 8px; height: 8px; background-color: ${s.color}; border-radius: 50%; margin-right: 6px;"></span>
+                ${s.text}
+            </span>`;
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const date = new Date(dateStr);
+                return date.toLocaleString('zh-CN');
+            } catch {
+                return '-';
+            }
+        }
+        
+        function renderDatasources(datasources) {
+            const tbody = document.getElementById('backtest-datasources');
+            if (!tbody) return;
+            
+            if (datasources.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-gray-400 py-8">
+                            暂无数据源
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = datasources.map(ds => `
+                <tr>
+                    <td>${getStatusBadge(ds.status)}</td>
+                    <td><strong>${ds.name}</strong></td>
+                    <td><span class="badge ${ds.source_type === 'Builtin' ? 'badge-secondary' : 'badge-success'}">${ds.source_type === 'Builtin' ? '内置' : '自定义'}</span></td>
+                    <td>${ds.description || '-'}</td>
+                    <td>${formatDate(ds.last_test_at)}</td>
+                    <td>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary" onclick="testDatasource('${ds.id}')">测试</button>
+                            <button class="btn btn-sm btn-secondary" onclick="editDatasource('${ds.id}')">编辑</button>
+                            ${ds.source_type !== 'Builtin' ? `<button class="btn btn-sm btn-danger" onclick="deleteDatasource('${ds.id}')">删除</button>` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        const defaultScripts = {
+            'AkShare': `try:
+    import akshare as ak
+    df = ak.stock_zh_a_spot_em()
+    if len(df) > 0:
+        print('SUCCESS')
+    else:
+        print('FAILED: No data returned')
+except ImportError as e:
+    print(f'FAILED: AkShare not installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`,
+            'Baostock': `try:
+    import baostock as bs
+    lg = bs.login()
+    if lg.error_code == '0':
+        rs = bs.query_history_k_data_plus("sh.000001", "date,code,open", start_date='2024-01-01', end_date='2024-01-31', frequency="d", adjustflag="3")
+        if rs.error_code == '0':
+            print('SUCCESS')
+        else:
+            print(f'FAILED: {rs.error_msg}')
+        bs.logout()
+    else:
+        print(f'FAILED: Login failed - {lg.error_msg}')
+except ImportError as e:
+    print(f'FAILED: Baostock not installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`,
+            'Ashare-stockAnalysis': `try:
+    import tushare as ts
+    df = ts.get_realtime_quotes('000001')
+    if len(df) > 0:
+        print('SUCCESS')
+    else:
+        print('FAILED: No data returned')
+except ImportError as e:
+    try:
+        import akshare as ak
+        df = ak.stock_zh_a_spot_em()
+        if len(df) > 0:
+            print('SUCCESS')
+        else:
+            print('FAILED: No data returned')
+    except ImportError:
+        print(f'FAILED: No data library installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`
+        };
+        
+        function setupDatasourceNameListener() {
+            const nameSelect = document.getElementById('datasource-name');
+            const customGroup = document.getElementById('custom-name-group');
+            const customName = document.getElementById('datasource-custom-name');
+            const scriptTextarea = document.getElementById('datasource-script');
+            
+            if (!nameSelect) return;
+            
+            nameSelect.addEventListener('change', function() {
+                const value = this.value;
+                
+                if (value === 'custom') {
+                    customGroup.style.display = 'block';
+                    if (scriptTextarea && scriptTextarea.value === '') {
+                        scriptTextarea.value = `# 自定义数据源连接测试脚本
+# 请在此编写连接测试代码
+# 成功时输出 'SUCCESS'
+# 失败时输出 'FAILED: 错误信息'
+
+try:
+    # TODO: 在此添加你的连接测试代码
+    # 例如:
+    # import your_library
+    # result = your_library.connect()
+    # if result:
+    #     print('SUCCESS')
+    # else:
+    #     print('FAILED: Connection failed')
+    
+    # 示例: 简单的测试
+    print('SUCCESS')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`;
+                    }
+                } else {
+                    customGroup.style.display = 'none';
+                    if (value && defaultScripts[value]) {
+                        scriptTextarea.value = defaultScripts[value];
+                    }
+                }
+            });
+        }
+        
+        function generateScript() {
+            const nameSelect = document.getElementById('datasource-name');
+            const scriptTextarea = document.getElementById('datasource-script');
+            const customName = document.getElementById('datasource-custom-name');
+            const customGroup = document.getElementById('custom-name-group');
+            
+            let name = nameSelect.value;
+            if (name === 'custom' && customName) {
+                name = customName.value || 'Custom';
+            }
+            
+            if (name && defaultScripts[name]) {
+                scriptTextarea.value = defaultScripts[name];
+            } else {
+                scriptTextarea.value = `# ${name || 'Custom'} 数据源连接测试脚本
+try:
+    # TODO: 添加连接测试代码
+    print('SUCCESS')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`;
+            }
+        }
+        
+        function uploadScript() {
+            const fileInput = document.getElementById('script-upload');
+            const scriptTextarea = document.getElementById('datasource-script');
+            
+            if (!fileInput || !scriptTextarea) return;
+            
+            fileInput.onchange = function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        scriptTextarea.value = event.target.result;
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            
+            fileInput.click();
+        }
+        
+        async function editDatasource(id) {
+            try {
+                let datasource = null;
+                
+                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    datasource = await invoke('get_datasource', { id });
+                } else {
+                    const mocks = getMockDatasources();
+                    datasource = mocks.find(d => d.id === id);
+                }
+                
+                if (!datasource) {
+                    alert('未找到数据源');
+                    return;
+                }
+                
+                document.getElementById('datasource-modal-title').textContent = '编辑数据源';
+                document.getElementById('datasource-edit-id').value = datasource.id;
+                document.getElementById('datasource-usage').value = datasource.usage_type === 'Backtest' ? 'backtest' : 'live';
+                
+                const nameSelect = document.getElementById('datasource-name');
+                const customGroup = document.getElementById('custom-name-group');
+                const customName = document.getElementById('datasource-custom-name');
+                
+                if (defaultScripts[datasource.name]) {
+                    nameSelect.value = datasource.name;
+                    customGroup.style.display = 'none';
+                } else {
+                    nameSelect.value = 'custom';
+                    customGroup.style.display = 'block';
+                    if (customName) customName.value = datasource.name;
+                }
+                
+                document.getElementById('datasource-description').value = datasource.description || '';
+                document.getElementById('datasource-config').value = datasource.config ? JSON.stringify(datasource.config, null, 2) : '{}';
+                document.getElementById('datasource-script').value = datasource.script || '';
+                
+                openModal('new-datasource');
+            } catch (error) {
+                console.error('Failed to load datasource:', error);
+                alert('加载数据源失败: ' + error);
+            }
+        }
+        
+        async function saveDatasource() {
+            const editId = document.getElementById('datasource-edit-id').value;
+            const usageSelect = document.getElementById('datasource-usage');
+            const nameSelect = document.getElementById('datasource-name');
+            const customName = document.getElementById('datasource-custom-name');
+            const description = document.getElementById('datasource-description').value;
+            const configText = document.getElementById('datasource-config').value;
+            const script = document.getElementById('datasource-script').value;
+            
+            let name = nameSelect.value;
+            if (name === 'custom' && customName) {
+                name = customName.value.trim();
+            }
+            
+            if (!name || name === '') {
+                alert('请输入数据源名称');
+                return;
+            }
+            
+            let config = {};
+            try {
+                if (configText.trim()) {
+                    config = JSON.parse(configText);
+                }
+            } catch (e) {
+                alert('配置参数 JSON 格式错误');
+                return;
+            }
+            
+            const request = {
+                id: editId ? editId : null,
+                name: name,
+                description: description,
+                usage_type: usageSelect.value === 'backtest' ? 'Backtest' : 'Live',
+                config: config,
+                script: script
+            };
+            
+            try {
+                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    await invoke('save_datasource', { request });
+                }
+                
+                closeModal('new-datasource');
+                loadDatasources(currentDatasourceTab);
+                alert(editId ? '数据源已更新' : '数据源已创建');
+            } catch (error) {
+                console.error('Failed to save datasource:', error);
+                alert('保存失败: ' + error);
+            }
+        }
+        
+        async function deleteDatasource(id) {
+            if (!confirm('确定要删除此数据源吗？')) {
+                return;
+            }
+            
+            try {
+                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    await invoke('delete_datasource', { id });
+                }
+                
+                loadDatasources(currentDatasourceTab);
+                alert('数据源已删除');
+            } catch (error) {
+                console.error('Failed to delete datasource:', error);
+                alert('删除失败: ' + error);
+            }
+        }
+        
+        async function testDatasource(id) {
+            try {
+                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    const result = await invoke('test_datasource_connection', { id, script: null });
+                    
+                    if (result.success) {
+                        alert('连接测试成功！\n\n输出:\n' + result.output);
+                    } else {
+                        alert('连接测试失败: ' + result.message + '\n\n输出:\n' + result.output);
+                    }
+                } else {
+                    alert('连接测试（模拟）：\n由于未在 Tauri 环境中运行，无法实际执行 Python 脚本。\n\n请在 Tauri 应用中测试此功能。');
+                }
+                
+                loadDatasources(currentDatasourceTab);
+            } catch (error) {
+                console.error('Failed to test datasource:', error);
+                alert('测试失败: ' + error);
+            }
+        }
+        
+        async function testDatasourceConnection() {
+            const editId = document.getElementById('datasource-edit-id').value;
+            const script = document.getElementById('datasource-script').value;
+            
+            if (!script.trim()) {
+                alert('请先输入或生成 Python 脚本');
+                return;
+            }
+            
+            if (editId && typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                try {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    const result = await invoke('test_datasource_connection', { id: editId, script });
+                    
+                    if (result.success) {
+                        alert('连接测试成功！\n\n输出:\n' + result.output);
+                    } else {
+                        alert('连接测试失败: ' + result.message + '\n\n输出:\n' + result.output);
+                    }
+                } catch (error) {
+                    console.error('Failed to test connection:', error);
+                    alert('测试失败: ' + error);
+                }
+            } else {
+                alert('请先保存数据源后再测试连接，或在 Tauri 环境中运行。');
+            }
+        }
+        
+        function resetDatasourceModal() {
+            document.getElementById('datasource-modal-title').textContent = '新增数据源';
+            document.getElementById('datasource-edit-id').value = '';
+            document.getElementById('datasource-usage').value = 'backtest';
+            document.getElementById('datasource-name').value = '';
+            document.getElementById('custom-name-group').style.display = 'none';
+            document.getElementById('datasource-custom-name').value = '';
+            document.getElementById('datasource-description').value = '';
+            document.getElementById('datasource-config').value = '';
+            document.getElementById('datasource-script').value = '';
+        }
+        
+        const originalOpenModal = openModal;
+        openModal = function(modalId) {
+            if (modalId === 'new-datasource') {
+                resetDatasourceModal();
+            }
+            originalOpenModal(modalId);
+        };
+        
         window.addEventListener('load', () => {
             initCharts();
+            setupDatasourceNameListener();
+            
+            const datasourceLink = document.querySelector('[data-page="datasources"]');
+            if (datasourceLink) {
+                datasourceLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    navigateTo('datasources');
+                    setTimeout(() => {
+                        loadDatasources('backtest');
+                    }, 100);
+                });
+            }
         });
         
         window.addEventListener('resize', () => {

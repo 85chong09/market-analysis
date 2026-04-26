@@ -50,6 +50,11 @@ fn main() {
             get_system_stats,
             get_storage_info,
             clear_cache,
+            get_datasource_list,
+            get_datasource,
+            save_datasource,
+            delete_datasource,
+            test_datasource_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
