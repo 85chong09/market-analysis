@@ -49,6 +49,106 @@ impl AppState {
     }
 }
 
+fn default_health_check_config() -> HealthCheckConfig {
+    HealthCheckConfig {
+        enabled: true,
+        interval_seconds: 60,
+        timeout_seconds: 30,
+        failure_threshold: 3,
+        success_threshold: 2,
+    }
+}
+
+fn default_health_check_status() -> HealthCheckStatus {
+    HealthCheckStatus {
+        last_check_at: None,
+        last_success_at: None,
+        last_failure_at: None,
+        consecutive_failures: 0,
+        consecutive_successes: 0,
+        avg_response_time_ms: None,
+        last_response_time_ms: None,
+    }
+}
+
+fn default_circuit_breaker_config() -> CircuitBreakerConfig {
+    CircuitBreakerConfig {
+        enabled: true,
+        failure_threshold: 5,
+        recovery_timeout_seconds: 60,
+        half_open_max_calls: 3,
+    }
+}
+
+fn default_circuit_breaker_status() -> CircuitBreakerStatus {
+    CircuitBreakerStatus {
+        state: CircuitBreakerState::Closed,
+        state_changed_at: chrono::Utc::now(),
+        failure_count: 0,
+        success_count_in_half_open: 0,
+    }
+}
+
+fn default_failover_config() -> FailoverConfig {
+    FailoverConfig {
+        enabled: false,
+        role: DataSourceRole::Primary,
+        priority: 100,
+        failover_to: None,
+        auto_failback: true,
+        failback_delay_seconds: 300,
+    }
+}
+
+fn default_failover_status() -> FailoverStatus {
+    FailoverStatus {
+        is_active: false,
+        failed_over_at: None,
+        failed_over_from: None,
+        failback_scheduled_at: None,
+    }
+}
+
+fn default_data_quality_metrics() -> DataQualityMetrics {
+    DataQualityMetrics {
+        completeness_score: 1.0,
+        accuracy_score: 1.0,
+        timeliness_score: 1.0,
+        consistency_score: 1.0,
+        overall_score: 1.0,
+        last_updated: chrono::Utc::now(),
+    }
+}
+
+fn default_statistics() -> Statistics {
+    Statistics {
+        total_requests: 0,
+        successful_requests: 0,
+        failed_requests: 0,
+        total_data_points: 0,
+        total_bytes_received: 0,
+        avg_response_time_ms: 0.0,
+        min_response_time_ms: f64::MAX,
+        max_response_time_ms: 0.0,
+        request_rate_per_minute: 0.0,
+        error_rate: 0.0,
+        stats_started_at: chrono::Utc::now(),
+        last_request_at: None,
+    }
+}
+
+fn default_alert_config() -> AlertConfig {
+    AlertConfig {
+        enabled: true,
+        on_connection_failure: true,
+        on_data_quality_degradation: true,
+        on_high_latency: true,
+        latency_threshold_ms: 5000,
+        data_quality_threshold: 0.7,
+        notification_channels: vec![],
+    }
+}
+
 fn initialize_default_datasources(state: &Arc<AppState>) -> Result<(), Box<dyn std::error::Error>> {
     let akshare = DataSource {
         id: Uuid::new_v4(),
@@ -77,6 +177,23 @@ except Exception as e:
         last_error: None,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+        health_check_config: default_health_check_config(),
+        health_check_status: default_health_check_status(),
+        circuit_breaker_config: default_circuit_breaker_config(),
+        circuit_breaker_status: default_circuit_breaker_status(),
+        failover_config: FailoverConfig {
+            enabled: true,
+            role: DataSourceRole::Primary,
+            priority: 100,
+            failover_to: None,
+            auto_failback: true,
+            failback_delay_seconds: 300,
+        },
+        failover_status: default_failover_status(),
+        data_quality: default_data_quality_metrics(),
+        statistics: default_statistics(),
+        alert_config: default_alert_config(),
+        validation_rules: vec![],
     };
     
     let baostock = DataSource {
@@ -110,6 +227,23 @@ except Exception as e:
         last_error: None,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+        health_check_config: default_health_check_config(),
+        health_check_status: default_health_check_status(),
+        circuit_breaker_config: default_circuit_breaker_config(),
+        circuit_breaker_status: default_circuit_breaker_status(),
+        failover_config: FailoverConfig {
+            enabled: true,
+            role: DataSourceRole::Secondary,
+            priority: 90,
+            failover_to: None,
+            auto_failback: true,
+            failback_delay_seconds: 300,
+        },
+        failover_status: default_failover_status(),
+        data_quality: default_data_quality_metrics(),
+        statistics: default_statistics(),
+        alert_config: default_alert_config(),
+        validation_rules: vec![],
     };
     
     let ashare = DataSource {
@@ -147,6 +281,23 @@ except Exception as e:
         last_error: None,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+        health_check_config: default_health_check_config(),
+        health_check_status: default_health_check_status(),
+        circuit_breaker_config: default_circuit_breaker_config(),
+        circuit_breaker_status: default_circuit_breaker_status(),
+        failover_config: FailoverConfig {
+            enabled: true,
+            role: DataSourceRole::Fallback,
+            priority: 80,
+            failover_to: None,
+            auto_failback: true,
+            failback_delay_seconds: 300,
+        },
+        failover_status: default_failover_status(),
+        data_quality: default_data_quality_metrics(),
+        statistics: default_statistics(),
+        alert_config: default_alert_config(),
+        validation_rules: vec![],
     };
     
     state.datasources.insert(akshare.id, akshare);
@@ -350,6 +501,150 @@ pub enum ConnectionStatus {
     Disconnected,
     Unknown,
     Error,
+    Degraded,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum CircuitBreakerState {
+    Closed,
+    Open,
+    HalfOpen,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum DataSourceRole {
+    Primary,
+    Secondary,
+    Fallback,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AlertSeverity {
+    Info,
+    Warning,
+    Critical,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataQualityMetrics {
+    pub completeness_score: f64,
+    pub accuracy_score: f64,
+    pub timeliness_score: f64,
+    pub consistency_score: f64,
+    pub overall_score: f64,
+    pub last_updated: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthCheckConfig {
+    pub enabled: bool,
+    pub interval_seconds: u64,
+    pub timeout_seconds: u64,
+    pub failure_threshold: u32,
+    pub success_threshold: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthCheckStatus {
+    pub last_check_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub last_success_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub last_failure_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub consecutive_failures: u32,
+    pub consecutive_successes: u32,
+    pub avg_response_time_ms: Option<f64>,
+    pub last_response_time_ms: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CircuitBreakerConfig {
+    pub enabled: bool,
+    pub failure_threshold: u32,
+    pub recovery_timeout_seconds: u64,
+    pub half_open_max_calls: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CircuitBreakerStatus {
+    pub state: CircuitBreakerState,
+    pub state_changed_at: chrono::DateTime<chrono::Utc>,
+    pub failure_count: u32,
+    pub success_count_in_half_open: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FailoverConfig {
+    pub enabled: bool,
+    pub role: DataSourceRole,
+    pub priority: u32,
+    pub failover_to: Option<uuid::Uuid>,
+    pub auto_failback: bool,
+    pub failback_delay_seconds: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FailoverStatus {
+    pub is_active: bool,
+    pub failed_over_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub failed_over_from: Option<uuid::Uuid>,
+    pub failback_scheduled_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Statistics {
+    pub total_requests: u64,
+    pub successful_requests: u64,
+    pub failed_requests: u64,
+    pub total_data_points: u64,
+    pub total_bytes_received: u64,
+    pub avg_response_time_ms: f64,
+    pub min_response_time_ms: f64,
+    pub max_response_time_ms: f64,
+    pub request_rate_per_minute: f64,
+    pub error_rate: f64,
+    pub stats_started_at: chrono::DateTime<chrono::Utc>,
+    pub last_request_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlertConfig {
+    pub enabled: bool,
+    pub on_connection_failure: bool,
+    pub on_data_quality_degradation: bool,
+    pub on_high_latency: bool,
+    pub latency_threshold_ms: u64,
+    pub data_quality_threshold: f64,
+    pub notification_channels: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlertRecord {
+    pub id: uuid::Uuid,
+    pub datasource_id: uuid::Uuid,
+    pub severity: AlertSeverity,
+    pub message: String,
+    pub details: serde_json::Value,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub acknowledged_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub resolved_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataValidationRule {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub rule_type: String,
+    pub config: serde_json::Value,
+    pub enabled: bool,
+    pub severity: AlertSeverity,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataValidationResult {
+    pub rule_id: uuid::Uuid,
+    pub passed: bool,
+    pub message: String,
+    pub details: serde_json::Value,
+    pub validated_at: chrono::DateTime<chrono::Utc>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -366,6 +661,16 @@ pub struct DataSource {
     pub last_error: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
+    pub health_check_config: HealthCheckConfig,
+    pub health_check_status: HealthCheckStatus,
+    pub circuit_breaker_config: CircuitBreakerConfig,
+    pub circuit_breaker_status: CircuitBreakerStatus,
+    pub failover_config: FailoverConfig,
+    pub failover_status: FailoverStatus,
+    pub data_quality: DataQualityMetrics,
+    pub statistics: Statistics,
+    pub alert_config: AlertConfig,
+    pub validation_rules: Vec<DataValidationRule>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -379,6 +684,11 @@ pub struct DataSourceListItem {
     pub last_test_at: Option<String>,
     pub last_error: Option<String>,
     pub created_at: String,
+    pub health_status: String,
+    pub data_quality_score: Option<f64>,
+    pub error_rate: f64,
+    pub role: DataSourceRole,
+    pub priority: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -386,4 +696,63 @@ pub struct ConnectionTestResult {
     pub success: bool,
     pub message: String,
     pub output: String,
+    pub response_time_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataSourceStatusEvent {
+    pub datasource_id: Uuid,
+    pub old_status: ConnectionStatus,
+    pub new_status: ConnectionStatus,
+    pub message: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthCheckEvent {
+    pub datasource_id: Uuid,
+    pub success: bool,
+    pub response_time_ms: u64,
+    pub message: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CircuitBreakerEvent {
+    pub datasource_id: Uuid,
+    pub old_state: CircuitBreakerState,
+    pub new_state: CircuitBreakerState,
+    pub reason: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FailoverEvent {
+    pub datasource_id: Uuid,
+    pub event_type: String,
+    pub from_datasource: Option<Uuid>,
+    pub to_datasource: Option<Uuid>,
+    pub message: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataQualityEvent {
+    pub datasource_id: Uuid,
+    pub metric_type: String,
+    pub old_score: f64,
+    pub new_score: f64,
+    pub threshold: f64,
+    pub message: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlertEvent {
+    pub alert_id: Uuid,
+    pub datasource_id: Uuid,
+    pub severity: AlertSeverity,
+    pub message: String,
+    pub details: serde_json::Value,
+    pub timestamp: String,
 }

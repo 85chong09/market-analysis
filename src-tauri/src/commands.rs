@@ -504,6 +504,51 @@ pub struct SaveDataSourceRequest {
     pub usage_type: DataSourceUsage,
     pub config: serde_json::Value,
     pub script: String,
+    pub health_check_config: Option<HealthCheckConfig>,
+    pub circuit_breaker_config: Option<CircuitBreakerConfig>,
+    pub failover_config: Option<FailoverConfig>,
+    pub alert_config: Option<AlertConfig>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateHealthCheckConfigRequest {
+    pub datasource_id: Uuid,
+    pub config: HealthCheckConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateCircuitBreakerConfigRequest {
+    pub datasource_id: Uuid,
+    pub config: CircuitBreakerConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateFailoverConfigRequest {
+    pub datasource_id: Uuid,
+    pub config: FailoverConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateAlertConfigRequest {
+    pub datasource_id: Uuid,
+    pub config: AlertConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AddValidationRuleRequest {
+    pub datasource_id: Uuid,
+    pub rule: DataValidationRule,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoveValidationRuleRequest {
+    pub datasource_id: Uuid,
+    pub rule_id: Uuid,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AcknowledgeAlertRequest {
+    pub alert_id: Uuid,
 }
 
 #[tauri::command]
@@ -525,16 +570,37 @@ pub fn get_datasource_list(
                 true
             }
         })
-        .map(|entry| DataSourceListItem {
-            id: entry.id,
-            name: entry.name.clone(),
-            description: entry.description.clone(),
-            source_type: entry.source_type.clone(),
-            usage_type: entry.usage_type.clone(),
-            status: entry.status.clone(),
-            last_test_at: entry.last_test_at.map(|t| t.to_rfc3339()),
-            last_error: entry.last_error.clone(),
-            created_at: entry.created_at.to_rfc3339(),
+        .map(|entry| {
+            let health_status = match entry.circuit_breaker_status.state {
+                CircuitBreakerState::Open => "Open",
+                CircuitBreakerState::HalfOpen => "HalfOpen",
+                CircuitBreakerState::Closed => {
+                    if entry.status == ConnectionStatus::Connected {
+                        "Healthy"
+                    } else if entry.status == ConnectionStatus::Degraded {
+                        "Degraded"
+                    } else {
+                        "Unknown"
+                    }
+                }
+            };
+            
+            DataSourceListItem {
+                id: entry.id,
+                name: entry.name.clone(),
+                description: entry.description.clone(),
+                source_type: entry.source_type.clone(),
+                usage_type: entry.usage_type.clone(),
+                status: entry.status.clone(),
+                last_test_at: entry.last_test_at.map(|t| t.to_rfc3339()),
+                last_error: entry.last_error.clone(),
+                created_at: entry.created_at.to_rfc3339(),
+                health_status: health_status.to_string(),
+                data_quality_score: Some(entry.data_quality.overall_score),
+                error_rate: entry.statistics.error_rate,
+                role: entry.failover_config.role.clone(),
+                priority: entry.failover_config.priority,
+            }
         })
         .collect()
 }
@@ -551,6 +617,106 @@ pub fn get_datasource(
         .ok_or_else(|| format!("DataSource not found: {}", id))
 }
 
+fn default_health_check_config() -> HealthCheckConfig {
+    HealthCheckConfig {
+        enabled: true,
+        interval_seconds: 60,
+        timeout_seconds: 30,
+        failure_threshold: 3,
+        success_threshold: 2,
+    }
+}
+
+fn default_health_check_status() -> HealthCheckStatus {
+    HealthCheckStatus {
+        last_check_at: None,
+        last_success_at: None,
+        last_failure_at: None,
+        consecutive_failures: 0,
+        consecutive_successes: 0,
+        avg_response_time_ms: None,
+        last_response_time_ms: None,
+    }
+}
+
+fn default_circuit_breaker_config() -> CircuitBreakerConfig {
+    CircuitBreakerConfig {
+        enabled: true,
+        failure_threshold: 5,
+        recovery_timeout_seconds: 60,
+        half_open_max_calls: 3,
+    }
+}
+
+fn default_circuit_breaker_status() -> CircuitBreakerStatus {
+    CircuitBreakerStatus {
+        state: CircuitBreakerState::Closed,
+        state_changed_at: chrono::Utc::now(),
+        failure_count: 0,
+        success_count_in_half_open: 0,
+    }
+}
+
+fn default_failover_config() -> FailoverConfig {
+    FailoverConfig {
+        enabled: false,
+        role: DataSourceRole::Primary,
+        priority: 100,
+        failover_to: None,
+        auto_failback: true,
+        failback_delay_seconds: 300,
+    }
+}
+
+fn default_failover_status() -> FailoverStatus {
+    FailoverStatus {
+        is_active: false,
+        failed_over_at: None,
+        failed_over_from: None,
+        failback_scheduled_at: None,
+    }
+}
+
+fn default_data_quality_metrics() -> DataQualityMetrics {
+    DataQualityMetrics {
+        completeness_score: 1.0,
+        accuracy_score: 1.0,
+        timeliness_score: 1.0,
+        consistency_score: 1.0,
+        overall_score: 1.0,
+        last_updated: chrono::Utc::now(),
+    }
+}
+
+fn default_statistics() -> Statistics {
+    Statistics {
+        total_requests: 0,
+        successful_requests: 0,
+        failed_requests: 0,
+        total_data_points: 0,
+        total_bytes_received: 0,
+        avg_response_time_ms: 0.0,
+        min_response_time_ms: f64::MAX,
+        max_response_time_ms: 0.0,
+        request_rate_per_minute: 0.0,
+        error_rate: 0.0,
+        stats_started_at: chrono::Utc::now(),
+        last_request_at: None,
+    }
+}
+
+fn default_alert_config() -> AlertConfig {
+    AlertConfig {
+        enabled: true,
+        on_connection_failure: true,
+        on_data_quality_degradation: true,
+        on_high_latency: true,
+        latency_threshold_ms: 5000,
+        data_quality_threshold: 0.7,
+        notification_channels: vec![],
+    }
+}
+
 #[tauri::command]
 pub fn save_datasource(
     state: State<'_, Arc<AppState>>,
@@ -559,10 +725,39 @@ pub fn save_datasource(
     let id = request.id.unwrap_or_else(Uuid::new_v4);
     let now = Utc::now();
     
-    let (source_type, created_at) = match state.datasources.get(&id) {
-        Some(existing) => (existing.source_type.clone(), existing.created_at),
-        None => (DataSourceType::Custom, now),
-    };
+    let (source_type, created_at, health_config, health_status, 
+         cb_config, cb_status, fo_config, fo_status,
+         data_quality, stats, alert_config, rules) = 
+        match state.datasources.get(&id) {
+            Some(existing) => (
+                existing.source_type.clone(),
+                existing.created_at,
+                request.health_check_config.unwrap_or_else(|| existing.health_check_config.clone()),
+                existing.health_check_status.clone(),
+                request.circuit_breaker_config.unwrap_or_else(|| existing.circuit_breaker_config.clone()),
+                existing.circuit_breaker_status.clone(),
+                request.failover_config.unwrap_or_else(|| existing.failover_config.clone()),
+                existing.failover_status.clone(),
+                existing.data_quality.clone(),
+                existing.statistics.clone(),
+                request.alert_config.unwrap_or_else(|| existing.alert_config.clone()),
+                existing.validation_rules.clone(),
+            ),
+            None => (
+                DataSourceType::Custom,
+                now,
+                request.health_check_config.unwrap_or_else(default_health_check_config),
+                default_health_check_status(),
+                request.circuit_breaker_config.unwrap_or_else(default_circuit_breaker_config),
+                default_circuit_breaker_status(),
+                request.failover_config.unwrap_or_else(default_failover_config),
+                default_failover_status(),
+                default_data_quality_metrics(),
+                default_statistics(),
+                request.alert_config.unwrap_or_else(default_alert_config),
+                vec![],
+            ),
+        };
     
     let datasource = DataSource {
         id,
@@ -577,11 +772,189 @@ pub fn save_datasource(
         last_error: None,
         created_at,
         updated_at: now,
+        health_check_config: health_config,
+        health_check_status: health_status,
+        circuit_breaker_config: cb_config,
+        circuit_breaker_status: cb_status,
+        failover_config: fo_config,
+        failover_status: fo_status,
+        data_quality,
+        statistics: stats,
+        alert_config,
+        validation_rules: rules,
     };
     
     state.datasources.insert(id, datasource);
     
     Ok(id)
+}
+
+#[tauri::command]
+pub fn update_health_check_config(
+    state: State<'_, Arc<AppState>>,
+    request: UpdateHealthCheckConfigRequest,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&request.datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", request.datasource_id))?;
+    
+    datasource.health_check_config = request.config;
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub fn update_circuit_breaker_config(
+    state: State<'_, Arc<AppState>>,
+    request: UpdateCircuitBreakerConfigRequest,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&request.datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", request.datasource_id))?;
+    
+    datasource.circuit_breaker_config = request.config;
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub fn update_failover_config(
+    state: State<'_, Arc<AppState>>,
+    request: UpdateFailoverConfigRequest,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&request.datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", request.datasource_id))?;
+    
+    datasource.failover_config = request.config;
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub fn update_alert_config(
+    state: State<'_, Arc<AppState>>,
+    request: UpdateAlertConfigRequest,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&request.datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", request.datasource_id))?;
+    
+    datasource.alert_config = request.config;
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub fn add_validation_rule(
+    state: State<'_, Arc<AppState>>,
+    request: AddValidationRuleRequest,
+) -> Result<Uuid, String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&request.datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", request.datasource_id))?;
+    
+    let rule_id = request.rule.id;
+    datasource.validation_rules.push(request.rule);
+    datasource.updated_at = Utc::now();
+    
+    Ok(rule_id)
+}
+
+#[tauri::command]
+pub fn remove_validation_rule(
+    state: State<'_, Arc<AppState>>,
+    request: RemoveValidationRuleRequest,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&request.datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", request.datasource_id))?;
+    
+    let initial_len = datasource.validation_rules.len();
+    datasource.validation_rules.retain(|r| r.id != request.rule_id);
+    
+    if datasource.validation_rules.len() == initial_len {
+        return Err(format!("Validation rule not found: {}", request.rule_id));
+    }
+    
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reset_circuit_breaker(
+    state: State<'_, Arc<AppState>>,
+    datasource_id: Uuid,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", datasource_id))?;
+    
+    datasource.circuit_breaker_status = CircuitBreakerStatus {
+        state: CircuitBreakerState::Closed,
+        state_changed_at: Utc::now(),
+        failure_count: 0,
+        success_count_in_half_open: 0,
+    };
+    datasource.health_check_status.consecutive_failures = 0;
+    datasource.status = ConnectionStatus::Unknown;
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_datasource_statistics(
+    state: State<'_, Arc<AppState>>,
+    datasource_id: Uuid,
+) -> Result<Statistics, String> {
+    let datasource = state
+        .datasources
+        .get(&datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", datasource_id))?;
+    
+    Ok(datasource.statistics.clone())
+}
+
+#[tauri::command]
+pub fn reset_datasource_statistics(
+    state: State<'_, Arc<AppState>>,
+    datasource_id: Uuid,
+) -> Result<(), String> {
+    let mut datasource = state
+        .datasources
+        .get_mut(&datasource_id)
+        .ok_or_else(|| format!("DataSource not found: {}", datasource_id))?;
+    
+    datasource.statistics = Statistics {
+        total_requests: 0,
+        successful_requests: 0,
+        failed_requests: 0,
+        total_data_points: 0,
+        total_bytes_received: 0,
+        avg_response_time_ms: 0.0,
+        min_response_time_ms: f64::MAX,
+        max_response_time_ms: 0.0,
+        request_rate_per_minute: 0.0,
+        error_rate: 0.0,
+        stats_started_at: Utc::now(),
+        last_request_at: None,
+    };
+    datasource.updated_at = Utc::now();
+    
+    Ok(())
 }
 
 #[tauri::command]
@@ -616,23 +989,95 @@ pub async fn test_datasource_connection(
     
     let script_to_run = script.unwrap_or_else(|| datasource.script.clone());
     
+    let start_time = std::time::Instant::now();
     let result = execute_python_script(&script_to_run).await;
+    let elapsed_ms = start_time.elapsed().as_millis() as u64;
+    
+    let result_with_time = ConnectionTestResult {
+        success: result.success,
+        message: result.message,
+        output: result.output,
+        response_time_ms: elapsed_ms,
+    };
     
     drop(datasource);
     
     if let Some(mut ds) = state.datasources.get_mut(&id) {
         ds.last_test_at = Some(Utc::now());
-        if result.success {
+        ds.health_check_status.last_check_at = Some(Utc::now());
+        ds.health_check_status.last_response_time_ms = Some(elapsed_ms as f64);
+        
+        if result_with_time.success {
             ds.status = ConnectionStatus::Connected;
             ds.last_error = None;
+            ds.health_check_status.last_success_at = Some(Utc::now());
+            ds.health_check_status.consecutive_successes += 1;
+            ds.health_check_status.consecutive_failures = 0;
+            
+            if let Some(avg) = ds.health_check_status.avg_response_time_ms {
+                ds.health_check_status.avg_response_time_ms = Some((avg + elapsed_ms as f64) / 2.0);
+            } else {
+                ds.health_check_status.avg_response_time_ms = Some(elapsed_ms as f64);
+            }
+            
+            ds.statistics.successful_requests += 1;
+            ds.statistics.total_requests += 1;
+            
+            if ds.circuit_breaker_status.state == CircuitBreakerState::HalfOpen {
+                ds.circuit_breaker_status.success_count_in_half_open += 1;
+                if ds.circuit_breaker_status.success_count_in_half_open >= ds.circuit_breaker_config.half_open_max_calls {
+                    ds.circuit_breaker_status.state = CircuitBreakerState::Closed;
+                    ds.circuit_breaker_status.failure_count = 0;
+                    ds.circuit_breaker_status.success_count_in_half_open = 0;
+                    ds.circuit_breaker_status.state_changed_at = Utc::now();
+                }
+            }
+            
+            update_statistics(&mut ds.statistics, elapsed_ms, true);
         } else {
             ds.status = ConnectionStatus::Error;
-            ds.last_error = Some(result.message.clone());
+            ds.last_error = Some(result_with_time.message.clone());
+            ds.health_check_status.last_failure_at = Some(Utc::now());
+            ds.health_check_status.consecutive_failures += 1;
+            ds.health_check_status.consecutive_successes = 0;
+            ds.statistics.failed_requests += 1;
+            ds.statistics.total_requests += 1;
+            
+            if ds.circuit_breaker_config.enabled {
+                ds.circuit_breaker_status.failure_count += 1;
+                if ds.circuit_breaker_status.failure_count >= ds.circuit_breaker_config.failure_threshold {
+                    ds.circuit_breaker_status.state = CircuitBreakerState::Open;
+                    ds.circuit_breaker_status.state_changed_at = Utc::now();
+                }
+            }
+            
+            update_statistics(&mut ds.statistics, elapsed_ms, false);
         }
+        
         ds.updated_at = Utc::now();
     }
     
-    Ok(result)
+    Ok(result_with_time)
+}
+
+fn update_statistics(stats: &mut Statistics, response_time_ms: u64, success: bool) {
+    let rt = response_time_ms as f64;
+    
+    if success {
+        stats.min_response_time_ms = stats.min_response_time_ms.min(rt);
+        stats.max_response_time_ms = stats.max_response_time_ms.max(rt);
+        
+        let total = stats.successful_requests as f64;
+        if total > 0.0 {
+            stats.avg_response_time_ms = ((stats.avg_response_time_ms * (total - 1.0)) + rt) / total;
+        }
+    }
+    
+    if stats.total_requests > 0 {
+        stats.error_rate = stats.failed_requests as f64 / stats.total_requests as f64;
+    }
+    
+    stats.last_request_at = Some(Utc::now());
 }
 
 async fn execute_python_script(script: &str) -> ConnectionTestResult {
@@ -643,6 +1088,7 @@ async fn execute_python_script(script: &str) -> ConnectionTestResult {
                 success: false,
                 message: "Failed to get temp directory".to_string(),
                 output: String::new(),
+                response_time_ms: 0,
             };
         }
     };
@@ -654,6 +1100,7 @@ async fn execute_python_script(script: &str) -> ConnectionTestResult {
             success: false,
             message: format!("Failed to write script: {}", e),
             output: String::new(),
+            response_time_ms: 0,
         };
     }
     
@@ -675,6 +1122,7 @@ async fn execute_python_script(script: &str) -> ConnectionTestResult {
                     success: true,
                     message: "Connection successful".to_string(),
                     output: combined_output,
+                    response_time_ms: 0,
                 }
             } else {
                 let error_msg = if stdout.contains("FAILED:") {
@@ -693,6 +1141,7 @@ async fn execute_python_script(script: &str) -> ConnectionTestResult {
                     success: false,
                     message: error_msg,
                     output: combined_output,
+                    response_time_ms: 0,
                 }
             }
         }
@@ -702,12 +1151,14 @@ async fn execute_python_script(script: &str) -> ConnectionTestResult {
                     success: false,
                     message: "Python not found in PATH. Please install Python and add it to PATH.".to_string(),
                     output: format!("IO Error: {}", e),
+                    response_time_ms: 0,
                 }
             } else {
                 ConnectionTestResult {
                     success: false,
                     message: format!("Failed to execute Python: {}", e),
                     output: format!("IO Error: {}", e),
+                    response_time_ms: 0,
                 }
             }
         }
