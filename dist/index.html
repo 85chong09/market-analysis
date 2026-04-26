@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Analysis - 量化回测系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --secondary: #6366f1;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-hover: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+        }
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background-color: var(--bg-card);
+            border-right: 1px solid var(--border-color);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            padding: 20px 0;
+            z-index: 100;
+        }
+        
+        .sidebar-brand {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        
+        .sidebar-brand h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 0;
+        }
+        
+        .sidebar-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .sidebar-nav li {
+            margin: 4px 0;
+        }
+        
+        .sidebar-nav a {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: all 0.2s ease;
+            border-left: 3px solid transparent;
+        }
+        
+        .sidebar-nav a:hover {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+        }
+        
+        .sidebar-nav a.active {
+            background-color: var(--bg-hover);
+            color: var(--primary);
+            border-left-color: var(--primary);
+        }
+        
+        .sidebar-nav svg {
+            width: 20px;
+            height: 20px;
+            margin-right: 12px;
+        }
+        
+        .main-content {
+            margin-left: 250px;
+            padding: 24px;
+            min-height: 100vh;
+        }
+        
+        .page-header {
+            margin-bottom: 24px;
+        }
+        
+        .page-header h2 {
+            font-size: 28px;
+            font-weight: 700;
+            margin: 0 0 8px 0;
+            color: var(--text-primary);
+        }
+        
+        .page-header p {
+            color: var(--text-secondary);
+            margin: 0;
+        }
+        
+        .grid {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .grid-cols-1 {
+            grid-template-columns: 1fr;
+        }
+        
+        .grid-cols-2 {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        
+        .grid-cols-3 {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        
+        .grid-cols-4 {
+            grid-template-columns: repeat(4, 1fr);
+        }
+        
+        .grid-cols-6 {
+            grid-template-columns: repeat(6, 1fr);
+        }
+        
+        .card {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin: 0;
+        }
+        
+        .metric-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .metric-value.positive {
+            color: var(--success);
+        }
+        
+        .metric-value.negative {
+            color: var(--danger);
+        }
+        
+        .metric-change {
+            display: inline-flex;
+            align-items: center;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+        
+        .metric-change.positive {
+            color: var(--success);
+        }
+        
+        .metric-change.negative {
+            color: var(--danger);
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            outline: none;
+            text-decoration: none;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+        
+        .btn-secondary {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        
+        .btn-secondary:hover {
+            background-color: var(--border-color);
+        }
+        
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning);
+            color: var(--bg-dark);
+        }
+        
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+        
+        .form-input:focus {
+            border-color: var(--primary);
+        }
+        
+        .form-input::placeholder {
+            color: var(--text-secondary);
+        }
+        
+        .form-select {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            cursor: pointer;
+        }
+        
+        .form-select:focus {
+            border-color: var(--primary);
+        }
+        
+        .form-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+        
+        .form-textarea {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+            outline: none;
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .form-textarea:focus {
+            border-color: var(--primary);
+        }
+        
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .table th,
+        .table td {
+            padding: 12px 16px;
+            text-align: left;
+        }
+        
+        .table th {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .table td {
+            font-size: 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .table tr:hover td {
+            background-color: var(--bg-hover);
+        }
+        
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-success {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+        
+        .badge-warning {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+        
+        .badge-danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+        
+        .badge-secondary {
+            background-color: var(--bg-hover);
+            color: var(--text-secondary);
+        }
+        
+        .badge-primary {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--primary);
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: var(--bg-dark);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .flex {
+            display: flex;
+        }
+        
+        .flex-col {
+            flex-direction: column;
+        }
+        
+        .flex-wrap {
+            flex-wrap: wrap;
+        }
+        
+        .items-center {
+            align-items: center;
+        }
+        
+        .items-start {
+            align-items: flex-start;
+        }
+        
+        .justify-between {
+            justify-content: space-between;
+        }
+        
+        .justify-end {
+            justify-content: flex-end;
+        }
+        
+        .gap-2 {
+            gap: 8px;
+        }
+        
+        .gap-4 {
+            gap: 16px;
+        }
+        
+        .mt-2 {
+            margin-top: 8px;
+        }
+        
+        .mt-4 {
+            margin-top: 16px;
+        }
+        
+        .mb-2 {
+            margin-bottom: 8px;
+        }
+        
+        .mb-4 {
+            margin-bottom: 16px;
+        }
+        
+        .p-4 {
+            padding: 16px;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        .text-sm {
+            font-size: 13px;
+        }
+        
+        .text-xs {
+            font-size: 12px;
+        }
+        
+        .w-full {
+            width: 100%;
+        }
+        
+        .chart-container {
+            width: 100%;
+            height: 300px;
+            background-color: var(--bg-dark);
+            border-radius: 8px;
+            padding: 16px;
+        }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+        
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .modal {
+            background-color: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            width: 100%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow: auto;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .modal-header h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        
+        .modal-close:hover {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+        }
+        
+        .modal-body {
+            padding: 20px;
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .loading-spinner {
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        
+        .detail-panel {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-top: 20px;
+        }
+        
+        .detail-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .detail-panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .detail-panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 20px;
+        }
+        
+        .detail-panel-tab {
+            padding: 12px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .detail-panel-tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .detail-panel-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        .detail-panel-content {
+            padding: 20px;
+        }
+        
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        
+        .status-indicator.success {
+            background-color: var(--success);
+        }
+        
+        .status-indicator.warning {
+            background-color: var(--warning);
+        }
+        
+        .status-indicator.danger {
+            background-color: var(--danger);
+        }
+        
+        .status-indicator.secondary {
+            background-color: var(--text-secondary);
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 26px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--bg-hover);
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+        
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .toggle-slider {
+            background-color: var(--primary);
+        }
+        
+        input:checked + .toggle-slider:before {
+            transform: translateX(22px);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-hover));
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .stat-card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        
+        .stat-card-icon.primary {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--primary);
+        }
+        
+        .stat-card-icon.success {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+        
+        .stat-card-icon.warning {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+        
+        .stat-card-icon.danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+        
+        .stat-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .stat-card-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin: 4px 0 0 0;
+        }
+        
+        .rule-card {
+            background-color: var(--bg-dark);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .rule-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .rule-card-name {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .rule-card-type {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background-color: var(--bg-hover);
+            color: var(--text-secondary);
+        }
+        
+        .rule-card-config {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-family: 'Courier New', monospace;
+            background-color: rgba(0,0,0,0.3);
+            padding: 8px;
+            border-radius: 4px;
+            margin-top: 8px;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 16px 24px;
+            border-radius: 8px;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .toast.success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .toast.error {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .toast.warning {
+            background-color: var(--warning);
+            color: var(--bg-dark);
+        }
+        
+        .toast.info {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .divider {
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 16px 0;
+        }
+        
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h1>Market Analysis</h1>
+            <p class="text-xs" style="color: var(--text-secondary); margin: 4px 0 0 0;">量化回测系统</p>
+        </div>
+        
+        <ul class="sidebar-nav">
+            <li>
+                <a href="#" class="active" data-page="dashboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                    仪表盘
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="data">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                        <path d="M10 13.111V17"></path>
+                        <path d="M14 10.889V17"></path>
+                        <path d="M18 14.667V17"></path>
+                    </svg>
+                    数据管理
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="datasources">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                    数据源管理
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="strategies">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5"></path>
+                        <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                    策略管理
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="backtests">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12,6 12,12 16,14"></polyline>
+                    </svg>
+                    回测任务
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="results">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    回测结果
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    系统设置
+                </a>
+            </li>
+        </ul>
+    </aside>
+    
+    <main class="main-content">
+        <div id="page-dashboard" class="page">
+            <div class="page-header">
+                <h2>仪表盘</h2>
+                <p>查看系统概览和关键指标</p>
+            </div>
+            
+            <div class="grid grid-cols-4 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">总收益率</span>
+                    </div>
+                    <p class="metric-value positive">+15.23%</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                            <polyline points="17 6 23 6 23 12"></polyline>
+                        </svg>
+                        +2.4% 较上周
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">年化收益率</span>
+                    </div>
+                    <p class="metric-value positive">+12.8%</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                            <polyline points="17 6 23 6 23 12"></polyline>
+                        </svg>
+                        +1.1% 较上周
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">夏普比率</span>
+                    </div>
+                    <p class="metric-value">1.52</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                            <polyline points="17 6 23 6 23 12"></polyline>
+                        </svg>
+                        +0.2 较上周
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">最大回撤</span>
+                    </div>
+                    <p class="metric-value negative">-8.4%</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+                            <polyline points="17 18 23 18 23 12"></polyline>
+                        </svg>
+                        改善 2.1%
+                    </div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3">
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <span class="card-title">资金曲线</span>
+                        <select class="form-select" style="width: auto; padding: 6px 12px;">
+                            <option>近30天</option>
+                            <option>近90天</option>
+                            <option>近一年</option>
+                        </select>
+                    </div>
+                    <div class="chart-container" id="equity-chart">
+                        <canvas id="equity-canvas"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">快捷操作</span>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <button class="btn btn-primary" onclick="openModal('new-backtest')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            创建回测
+                        </button>
+                        <button class="btn btn-secondary" onclick="navigateTo('strategies')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                                <path d="M2 17l10 5 10-5"></path>
+                                <path d="M2 12l10 5 10-5"></path>
+                            </svg>
+                            管理策略
+                        </button>
+                        <button class="btn btn-secondary" onclick="navigateTo('data')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                            </svg>
+                            导入数据
+                        </button>
+                    </div>
+                    
+                    <div class="card-header" style="margin-top: 24px;">
+                        <span class="card-title">系统状态</span>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">运行中的回测</span>
+                            <span class="badge badge-success">2 个</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">已保存策略</span>
+                            <span class="badge badge-secondary">8 个</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">可用数据</span>
+                            <span class="badge badge-secondary">156 个</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="card-title">最近回测</span>
+                    <button class="btn btn-sm btn-secondary" onclick="navigateTo('backtests')">查看全部</button>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>名称</th>
+                            <th>策略</th>
+                            <th>状态</th>
+                            <th>进度</th>
+                            <th>收益率</th>
+                            <th>夏普比率</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-backtests">
+                        <tr>
+                            <td>SMA交叉策略测试</td>
+                            <td>SMA Cross</td>
+                            <td><span class="badge badge-success">已完成</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 120px;">
+                                    <div class="progress-bar-fill" style="width: 100%;"></div>
+                                </div>
+                            </td>
+                            <td><span class="metric-change positive">+15.23%</span></td>
+                            <td>1.52</td>
+                            <td>2024-01-15 14:30</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>动量策略回测</td>
+                            <td>Momentum</td>
+                            <td><span class="badge badge-warning">运行中</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 120px;">
+                                    <div class="progress-bar-fill" style="width: 65%;"></div>
+                                </div>
+                            </td>
+                            <td>-</td>
+                            <td>-</td>
+                            <td>2024-01-15 16:45</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning">暂停</button>
+                                <button class="btn btn-sm btn-danger">停止</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-data" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>数据管理</h2>
+                    <p>管理和查看行情数据</p>
+                </div>
+                <div class="flex gap-2">
+                    <button class="btn btn-secondary" onclick="generateData()">生成模拟数据</button>
+                    <button class="btn btn-primary" onclick="importData()">导入数据</button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">可用数据</span>
+                    <div class="flex gap-2">
+                        <input type="text" class="form-input" placeholder="搜索..." style="width: 200px;">
+                        <select class="form-select" style="width: 150px;">
+                            <option>全部类型</option>
+                            <option>股票</option>
+                            <option>ETF</option>
+                            <option>期货</option>
+                            <option>外汇</option>
+                            <option>加密货币</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>代码</th>
+                            <th>名称</th>
+                            <th>市场</th>
+                            <th>类型</th>
+                            <th>数据起始</th>
+                            <th>数据结束</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>AAPL</strong></td>
+                            <td>Apple Inc.</td>
+                            <td>NASDAQ</td>
+                            <td><span class="badge badge-secondary">股票</span></td>
+                            <td>2000-01-01</td>
+                            <td>2024-01-15</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看</button>
+                                <button class="btn btn-sm btn-secondary">导出</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>MSFT</strong></td>
+                            <td>Microsoft Corporation</td>
+                            <td>NASDAQ</td>
+                            <td><span class="badge badge-secondary">股票</span></td>
+                            <td>2000-01-01</td>
+                            <td>2024-01-15</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看</button>
+                                <button class="btn btn-sm btn-secondary">导出</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>GOOGL</strong></td>
+                            <td>Alphabet Inc.</td>
+                            <td>NASDAQ</td>
+                            <td><span class="badge badge-secondary">股票</span></td>
+                            <td>2004-08-19</td>
+                            <td>2024-01-15</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看</button>
+                                <button class="btn btn-sm btn-secondary">导出</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-strategies" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>策略管理</h2>
+                    <p>管理和编写交易策略</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-strategy')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    创建策略
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-3">
+                <div class="card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-1">SMA Cross</h3>
+                            <p class="text-sm text-gray-400">简单移动平均线交叉策略</p>
+                        </div>
+                        <span class="badge badge-secondary">内置</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex gap-2 mb-2">
+                            <span class="text-xs">参数:</span>
+                            <span class="text-xs text-gray-400">快速周期: 5, 慢速周期: 20</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary">编辑</button>
+                            <button class="btn btn-sm btn-primary">回测</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-1">Momentum</h3>
+                            <p class="text-sm text-gray-400">动量突破策略</p>
+                        </div>
+                        <span class="badge badge-secondary">内置</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex gap-2 mb-2">
+                            <span class="text-xs">参数:</span>
+                            <span class="text-xs text-gray-400">周期: 14, 阈值: 0.05</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary">编辑</button>
+                            <button class="btn btn-sm btn-primary">回测</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-1">Mean Reversion</h3>
+                            <p class="text-sm text-gray-400">均值回归策略</p>
+                        </div>
+                        <span class="badge badge-secondary">内置</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex gap-2 mb-2">
+                            <span class="text-xs">参数:</span>
+                            <span class="text-xs text-gray-400">周期: 20, 标准差: 2.0</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary">编辑</button>
+                            <button class="btn btn-sm btn-primary">回测</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="page-backtests" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>回测任务</h2>
+                    <p>管理和运行回测任务</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-backtest')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    创建回测
+                </button>
+            </div>
+            
+            <div class="card">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>名称</th>
+                            <th>策略</th>
+                            <th>标的</th>
+                            <th>状态</th>
+                            <th>进度</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>SMA交叉策略测试</strong></td>
+                            <td>SMA Cross</td>
+                            <td>AAPL, MSFT</td>
+                            <td><span class="badge badge-success">已完成</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 100px;">
+                                    <div class="progress-bar-fill" style="width: 100%;"></div>
+                                </div>
+                            </td>
+                            <td>2024-01-15 14:30</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看结果</button>
+                                <button class="btn btn-sm btn-secondary">复制</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>动量策略回测</strong></td>
+                            <td>Momentum</td>
+                            <td>GOOGL</td>
+                            <td><span class="badge badge-warning">运行中</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 100px;">
+                                    <div class="progress-bar-fill" style="width: 65%;"></div>
+                                </div>
+                            </td>
+                            <td>2024-01-15 16:45</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning">暂停</button>
+                                <button class="btn btn-sm btn-danger">停止</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>均值回归测试</strong></td>
+                            <td>Mean Reversion</td>
+                            <td>TSLA</td>
+                            <td><span class="badge badge-secondary">待运行</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 100px;">
+                                    <div class="progress-bar-fill" style="width: 0%;"></div>
+                                </div>
+                            </td>
+                            <td>2024-01-15 17:20</td>
+                            <td>
+                                <button class="btn btn-sm btn-success">运行</button>
+                                <button class="btn btn-sm btn-secondary">编辑</button>
+                                <button class="btn btn-sm btn-danger">删除</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-results" class="page hidden">
+            <div class="page-header">
+                <h2>回测结果</h2>
+                <p>查看和分析回测结果</p>
+            </div>
+            
+            <div class="grid grid-cols-4 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">总收益率</span>
+                    </div>
+                    <p class="metric-value positive">+15.23%</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">年化收益率</span>
+                    </div>
+                    <p class="metric-value positive">+12.8%</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">夏普比率</span>
+                    </div>
+                    <p class="metric-value">1.52</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">最大回撤</span>
+                    </div>
+                    <p class="metric-value negative">-8.4%</p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3">
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <span class="card-title">资金曲线</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="result-equity-chart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">回撤曲线</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="drawdown-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="card-title">交易记录</span>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>标的</th>
+                            <th>方向</th>
+                            <th>入场时间</th>
+                            <th>入场价格</th>
+                            <th>出场时间</th>
+                            <th>出场价格</th>
+                            <th>盈亏</th>
+                            <th>盈亏%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>AAPL</strong></td>
+                            <td><span class="badge badge-success">做多</span></td>
+                            <td>2024-01-02 09:30</td>
+                            <td>$185.20</td>
+                            <td>2024-01-05 15:00</td>
+                            <td>$192.45</td>
+                            <td><span class="metric-change positive">+$725.00</span></td>
+                            <td><span class="metric-change positive">+3.91%</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>MSFT</strong></td>
+                            <td><span class="badge badge-danger">做空</span></td>
+                            <td>2024-01-03 10:15</td>
+                            <td>$375.80</td>
+                            <td>2024-01-08 11:30</td>
+                            <td>$368.25</td>
+                            <td><span class="metric-change positive">+$377.50</span></td>
+                            <td><span class="metric-change positive">+2.01%</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-datasources" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>数据源管理</h2>
+                    <p>管理回测和实盘数据源配置</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-datasource')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    新增数据源
+                </button>
+            </div>
+            
+            <div class="tabs" id="datasource-tabs">
+                <div class="tab active" onclick="switchDatasourceTab('backtest')" data-tab="backtest">回测数据源</div>
+                <div class="tab" onclick="switchDatasourceTab('live')" data-tab="live">实盘数据源</div>
+            </div>
+            
+            <div id="datasource-tab-backtest" class="datasource-tab-content">
+                <div class="card">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>状态</th>
+                                <th>名称</th>
+                                <th>类型</th>
+                                <th>角色</th>
+                                <th>健康状态</th>
+                                <th>数据质量</th>
+                                <th>错误率</th>
+                                <th>最后测试</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="backtest-datasources">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="datasource-tab-live" class="datasource-tab-content hidden">
+                <div class="card">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        </svg>
+                        <p>暂无实盘数据源</p>
+                        <p class="text-sm text-gray-400 mt-2">点击"新增数据源"按钮添加实盘数据源</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="datasource-detail-panel" class="detail-panel hidden">
+                <div class="detail-panel-header">
+                    <div class="detail-panel-title">
+                        <span id="detail-datasource-name">-</span>
+                        <span id="detail-datasource-role" class="badge badge-secondary">-</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="btn btn-sm btn-secondary" onclick="testCurrentDatasource()">测试连接</button>
+                        <button class="btn btn-sm btn-secondary" onclick="editCurrentDatasource()">编辑</button>
+                        <button class="btn btn-sm btn-danger" onclick="closeDetailPanel()">关闭</button>
+                    </div>
+                </div>
+                
+                <div class="detail-panel-tabs">
+                    <div class="detail-panel-tab active" onclick="switchDetailTab('overview')">概览</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('health-check')">健康检查</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('circuit-breaker')">熔断器</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('failover')">故障转移</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('alert')">告警配置</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('statistics')">统计信息</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('validation')">验证规则</div>
+                </div>
+                
+                <div id="detail-tab-overview" class="detail-panel-content">
+                    <div class="grid grid-cols-4 mb-4">
+                        <div class="stat-card">
+                            <div class="stat-card-icon primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12,6 12,12 16,14"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-total-requests">0</p>
+                            <p class="stat-card-label">总请求数</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon success">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22,4 12,14.01 9,11.01"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-success-rate">0%</p>
+                            <p class="stat-card-label">成功率</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon warning">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-avg-response">0ms</p>
+                            <p class="stat-card-label">平均响应时间</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon danger">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26 12,2"></polygon>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-error-rate">0%</p>
+                            <p class="stat-card-label">错误率</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">基本信息</div>
+                            <div class="form-group">
+                                <label class="form-label">数据源类型</label>
+                                <p class="text-sm" id="detail-source-type">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">描述</label>
+                                <p class="text-sm" id="detail-description">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">创建时间</label>
+                                <p class="text-sm" id="detail-created-at">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">状态信息</div>
+                            <div class="form-group">
+                                <label class="form-label">连接状态</label>
+                                <p class="text-sm" id="detail-status">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">健康状态</label>
+                                <p class="text-sm" id="detail-health-status">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最后测试时间</label>
+                                <p class="text-sm" id="detail-last-test">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-health-check" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">健康检查配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用健康检查</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="hc-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">检查间隔 (秒)</label>
+                                <input type="number" class="form-input" id="hc-interval" value="60" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">超时时间 (秒)</label>
+                                <input type="number" class="form-input" id="hc-timeout" value="30" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败阈值</label>
+                                <input type="number" class="form-input" id="hc-failure-threshold" value="3" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">成功阈值</label>
+                                <input type="number" class="form-input" id="hc-success-threshold" value="2" min="1">
+                            </div>
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveHealthCheckConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">健康检查状态</div>
+                            <div class="form-group">
+                                <label class="form-label">上次检查时间</label>
+                                <p class="text-sm" id="hc-last-check">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次成功时间</label>
+                                <p class="text-sm" id="hc-last-success">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次失败时间</label>
+                                <p class="text-sm" id="hc-last-failure">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">连续失败次数</label>
+                                <p class="text-sm" id="hc-consecutive-failures">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">连续成功次数</label>
+                                <p class="text-sm" id="hc-consecutive-successes">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">平均响应时间</label>
+                                <p class="text-sm" id="hc-avg-response">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次响应时间</label>
+                                <p class="text-sm" id="hc-last-response">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-circuit-breaker" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">熔断器配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用熔断器</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="cb-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败阈值</label>
+                                <input type="number" class="form-input" id="cb-failure-threshold" value="5" min="1">
+                                <p class="text-xs text-gray-400 mt-1">连续失败次数达到此值时熔断</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">恢复超时 (秒)</label>
+                                <input type="number" class="form-input" id="cb-recovery-timeout" value="60" min="1">
+                                <p class="text-xs text-gray-400 mt-1">熔断后等待此时间再尝试半开状态</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">半开状态最大调用数</label>
+                                <input type="number" class="form-input" id="cb-half-open-max" value="3" min="1">
+                                <p class="text-xs text-gray-400 mt-1">半开状态下允许的最大调用次数</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button class="btn btn-primary" onclick="saveCircuitBreakerConfig()">保存配置</button>
+                                <button class="btn btn-danger" onclick="resetCircuitBreaker()">重置熔断器</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">熔断器状态</div>
+                            <div class="form-group">
+                                <label class="form-label">当前状态</label>
+                                <p class="text-sm">
+                                    <span id="cb-state" class="badge badge-secondary">Closed</span>
+                                </p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">状态变更时间</label>
+                                <p class="text-sm" id="cb-state-changed-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败计数</label>
+                                <p class="text-sm" id="cb-failure-count">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">半开状态成功计数</label>
+                                <p class="text-sm" id="cb-half-open-success-count">-</p>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">状态说明</div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator success"></span>
+                                    <span class="text-sm">Closed: 正常运行</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator warning"></span>
+                                    <span class="text-sm">HalfOpen: 尝试恢复</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator danger"></span>
+                                    <span class="text-sm">Open: 已熔断</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-failover" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">故障转移配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用故障转移</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="fo-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">角色</label>
+                                <select class="form-select" id="fo-role">
+                                    <option value="Primary">Primary - 主数据源</option>
+                                    <option value="Secondary">Secondary - 备用数据源</option>
+                                    <option value="Fallback">Fallback - 降级数据源</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">优先级</label>
+                                <input type="number" class="form-input" id="fo-priority" value="100" min="1" max="1000">
+                                <p class="text-xs text-gray-400 mt-1">数值越高优先级越高 (1-1000)</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">故障转移目标</label>
+                                <select class="form-select" id="fo-failover-to">
+                                    <option value="">自动选择</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">自动回切</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="fo-auto-failback">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <p class="text-xs text-gray-400 mt-1">主数据源恢复后自动切换回</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">回切延迟 (秒)</label>
+                                <input type="number" class="form-input" id="fo-failback-delay" value="300" min="0">
+                                <p class="text-xs text-gray-400 mt-1">主数据源恢复后等待此时间再回切</p>
+                            </div>
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveFailoverConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">故障转移状态</div>
+                            <div class="form-group">
+                                <label class="form-label">是否活跃</label>
+                                <p class="text-sm" id="fo-is-active">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">故障转移时间</label>
+                                <p class="text-sm" id="fo-failed-over-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">从哪个数据源转移</label>
+                                <p class="text-sm" id="fo-failed-over-from">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">计划回切时间</label>
+                                <p class="text-sm" id="fo-failback-scheduled-at">-</p>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">角色说明</div>
+                            <div class="flex flex-col gap-3">
+                                <div>
+                                    <span class="badge badge-primary">Primary</span>
+                                    <p class="text-xs text-gray-400 mt-1">主要数据源，优先使用</p>
+                                </div>
+                                <div>
+                                    <span class="badge badge-warning">Secondary</span>
+                                    <p class="text-xs text-gray-400 mt-1">备用数据源，Primary失败时使用</p>
+                                </div>
+                                <div>
+                                    <span class="badge badge-secondary">Fallback</span>
+                                    <p class="text-xs text-gray-400 mt-1">降级数据源，最后备选</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-alert" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">告警配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用告警</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">告警触发条件</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">连接失败</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-connection-failure">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">数据质量下降</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-data-quality">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">高延迟</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-high-latency">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">阈值设置</div>
+                            <div class="form-group">
+                                <label class="form-label">延迟阈值 (毫秒)</label>
+                                <input type="number" class="form-input" id="alert-latency-threshold" value="5000" min="100">
+                                <p class="text-xs text-gray-400 mt-1">响应时间超过此值触发高延迟告警</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">数据质量阈值</label>
+                                <input type="number" class="form-input" id="alert-quality-threshold" value="0.7" min="0" max="1" step="0.1">
+                                <p class="text-xs text-gray-400 mt-1">数据质量低于此值触发告警 (0-1)</p>
+                            </div>
+                            
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveAlertConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">通知渠道</div>
+                            <div class="form-group">
+                                <label class="form-label">已配置的渠道</label>
+                                <div id="alert-channels" class="flex flex-wrap gap-2">
+                                    <span class="badge badge-secondary">暂无配置</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">添加渠道</label>
+                                <div class="flex gap-2">
+                                    <select class="form-select" id="alert-channel-type" style="flex: 1;">
+                                        <option value="email">Email</option>
+                                        <option value="webhook">Webhook</option>
+                                        <option value="slack">Slack</option>
+                                        <option value="dingtalk">钉钉</option>
+                                        <option value="wechat">企业微信</option>
+                                    </select>
+                                    <button class="btn btn-secondary">添加</button>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">告警级别说明</div>
+                            <div class="flex flex-col gap-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-secondary">Info</span>
+                                    <span class="text-sm">信息级别</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-warning">Warning</span>
+                                    <span class="text-sm">警告级别</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-danger">Critical</span>
+                                    <span class="text-sm">严重级别</span>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <button class="btn btn-secondary w-full" onclick="navigateTo('settings')">
+                                前往系统设置配置通知渠道
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-statistics" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-4 mb-4">
+                        <div class="stat-card">
+                            <div class="stat-card-icon primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12,6 12,12 16,14"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-total">0</p>
+                            <p class="stat-card-label">总请求数</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon success">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22,4 12,14.01 9,11.01"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-success">0</p>
+                            <p class="stat-card-label">成功请求</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon danger">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-failed">0</p>
+                            <p class="stat-card-label">失败请求</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon warning">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-data-points">0</p>
+                            <p class="stat-card-label">数据点数</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">响应时间统计</div>
+                            <div class="form-group">
+                                <label class="form-label">平均响应时间</label>
+                                <p class="text-sm" id="stat-avg-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最小响应时间</label>
+                                <p class="text-sm" id="stat-min-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最大响应时间</label>
+                                <p class="text-sm" id="stat-max-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">请求速率</label>
+                                <p class="text-sm" id="stat-request-rate">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">错误统计</div>
+                            <div class="form-group">
+                                <label class="form-label">错误率</label>
+                                <p class="text-sm">
+                                    <span id="stat-error-rate" class="badge badge-success">0%</span>
+                                </p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">统计开始时间</label>
+                                <p class="text-sm" id="stat-started-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最后请求时间</label>
+                                <p class="text-sm" id="stat-last-request">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">总接收字节</label>
+                                <p class="text-sm" id="stat-total-bytes">-</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <span class="card-title">操作</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-secondary" onclick="refreshStatistics()">刷新统计</button>
+                            <button class="btn btn-danger" onclick="resetStatistics()">重置统计</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-validation" class="detail-panel-content hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">数据验证规则</span>
+                            <button class="btn btn-sm btn-primary" onclick="openModal('new-validation-rule')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                添加规则
+                            </button>
+                        </div>
+                        
+                        <div id="validation-rules-list">
+                            <div class="empty-state" style="padding: 32px;">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity: 0.5; margin-bottom: 12px;">
+                                    <path d="M9 11l3 3L22 4"></path>
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                </svg>
+                                <p class="text-sm text-gray-400">暂无验证规则</p>
+                                <p class="text-xs text-gray-500 mt-1">点击"添加规则"创建数据验证规则</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="section-title">规则类型说明</div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <span class="badge badge-primary">range_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数值是否在指定范围内</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">null_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查是否存在空值</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">duplicate_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查是否存在重复数据</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">schema_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数据结构是否符合预期</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">format_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数据格式是否正确</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">custom_script</span>
+                                <p class="text-xs text-gray-400 mt-1">执行自定义验证脚本</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="page-settings" class="page hidden">
+            <div class="page-header">
+                <h2>系统设置</h2>
+                <p>配置系统参数</p>
+            </div>
+            
+            <div class="grid grid-cols-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">回测设置</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">默认初始资金</label>
+                        <input type="number" class="form-input" value="1000000" step="10000">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">默认手续费率</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">默认滑点</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">最大并发回测数</label>
+                        <input type="number" class="form-input" value="4" step="1">
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">存储设置</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">数据存储路径</label>
+                        <input type="text" class="form-input" value="%APPDATA%/market-analysis/data">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">内存缓存大小 (MB)</label>
+                        <input type="number" class="form-input" value="1024" step="128">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">GPU 加速</label>
+                        <select class="form-select">
+                            <option>自动检测</option>
+                            <option>启用</option>
+                            <option>禁用</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="card-title">系统信息</span>
+                </div>
+                <div class="grid grid-cols-4">
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">系统版本</p>
+                        <p class="font-semibold">0.1.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">Rust 版本</p>
+                        <p class="font-semibold">1.75.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">Tauri 版本</p>
+                        <p class="font-semibold">2.0.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">Arrow 版本</p>
+                        <p class="font-semibold">51.0.0</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex justify-end mt-4">
+                <button class="btn btn-secondary" style="margin-right: 12px;">重置默认</button>
+                <button class="btn btn-primary">保存设置</button>
+            </div>
+        </div>
+    </main>
