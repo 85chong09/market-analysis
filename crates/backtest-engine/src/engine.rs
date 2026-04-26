@@ -8,11 +8,118 @@ use crate::execution::*;
 use arrow::array::Float64Array;
 use arrow::record_batch::RecordBatch;
 use chrono::{DateTime, Utc};
-use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
 use uuid::Uuid;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MemoryConfig {
+    pub max_events: usize,
+    pub max_equity_points: usize,
+    pub event_sampling_rate: usize,
+    pub equity_sampling_rate: usize,
+    pub store_market_data_events: bool,
+    pub store_order_events: bool,
+    pub store_trade_events: bool,
+}
+
+impl Default for MemoryConfig {
+    fn default() -> Self {
+        Self {
+            max_events: 100_000,
+            max_equity_points: 10_000,
+            event_sampling_rate: 1,
+            equity_sampling_rate: 1,
+            store_market_data_events: false,
+            store_order_events: true,
+            store_trade_events: true,
+        }
+    }
+}
+
+impl MemoryConfig {
+    pub fn conservative() -> Self {
+        Self {
+            max_events: 10_000,
+            max_equity_points: 1_000,
+            event_sampling_rate: 10,
+            equity_sampling_rate: 10,
+            store_market_data_events: false,
+            store_order_events: true,
+            store_trade_events: true,
+        }
+    }
+    
+    pub fn aggressive() -> Self {
+        Self {
+            max_events: 1_000_000,
+            max_equity_points: 100_000,
+            event_sampling_rate: 1,
+            equity_sampling_rate: 1,
+            store_market_data_events: true,
+            store_order_events: true,
+            store_trade_events: true,
+        }
+    }
+    
+    pub fn minimal() -> Self {
+        Self {
+            max_events: 100,
+            max_equity_points: 100,
+            event_sampling_rate: 100,
+            equity_sampling_rate: 100,
+            store_market_data_events: false,
+            store_order_events: false,
+            store_trade_events: false,
+        }
+    }
+}
+
+struct CircularBuffer<T> {
+    data: VecDeque<T>,
+    capacity: usize,
+}
+
+impl<T> CircularBuffer<T> {
+    fn new(capacity: usize) -> Self {
+        Self {
+            data: VecDeque::with_capacity(capacity),
+            capacity,
+        }
+    }
+    
+    fn push(&mut self, item: T) {
+        if self.data.len() >= self.capacity {
+            self.data.pop_front();
+        }
+        self.data.push_back(item);
+    }
+    
+    fn into_vec(self) -> Vec<T> {
+        self.data.into_iter().collect()
+    }
+    
+    fn len(&self) -> usize {
+        self.data.len()
+    }
+    
+    fn is_empty(&self) -> bool {
+        self.data.is_empty()
+    }
+    
+    fn front(&self) -> Option<&T> {
+        self.data.front()
+    }
+    
+    fn back(&self) -> Option<&T> {
+        self.data.back()
+    }
+    
+    fn iter(&self) -> impl Iterator<Item = &T> {
+        self.data.iter()
+    }
+}
 
 pub struct BacktestEngine {
     pub id: Uuid,
@@ -21,15 +128,21 @@ pub struct BacktestEngine {
     pub portfolio: Portfolio,
     pub order_manager: OrderManager,
     pub execution_engine: ExecutionEngine,
-    pub events: Vec<Event>,
-    pub equity_curve: Vec<EquityPoint>,
-    pub trades: Vec<TradeRecord>,
+    events: CircularBuffer<Event>,
+    equity_curve: CircularBuffer<EquityPoint>,
+    trades: CircularBuffer<TradeRecord>,
+    event_counter: usize,
+    equity_counter: usize,
+    memory_config: MemoryConfig,
     pub current_time: u64,
     pub start_time: u64,
     pub end_time: u64,
     pub is_running: AtomicBool,
     pub is_paused: AtomicBool,
     pub event_count: AtomicU64,
+    peak_equity: f64,
+    current_drawdown: f64,
+    total_return: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +157,10 @@ pub enum BacktestState {
 
 impl BacktestEngine {
     pub fn new(config: BacktestConfig) -> Self {
+        Self::with_memory_config(config, MemoryConfig::default())
+    }
+    
+    pub fn with_memory_config(config: BacktestConfig, memory_config: MemoryConfig) -> Self {
         let start_time = config.start_time.timestamp_nanos_opt().unwrap_or(0) as u64;
         let end_time = config.end_time.timestamp_nanos_opt().unwrap_or(0) as u64;
         
@@ -68,16 +185,38 @@ impl BacktestEngine {
             portfolio,
             order_manager,
             execution_engine,
-            events: Vec::new(),
-            equity_curve: Vec::new(),
-            trades: Vec::new(),
+            events: CircularBuffer::new(memory_config.max_events),
+            equity_curve: CircularBuffer::new(memory_config.max_equity_points),
+            trades: CircularBuffer::new(100_000),
+            event_counter: 0,
+            equity_counter: 0,
+            memory_config,
             current_time: start_time,
             start_time,
             end_time,
             is_running: AtomicBool::new(false),
             is_paused: AtomicBool::new(false),
             event_count: AtomicU64::new(0),
+            peak_equity: 0.0,
+            current_drawdown: 0.0,
+            total_return: 0.0,
         }
+    }
+    
+    pub fn memory_config(&self) -> &MemoryConfig {
+        &self.memory_config
+    }
+    
+    pub fn events(&self) -> Vec<Event> {
+        self.events.iter().cloned().collect()
+    }
+    
+    pub fn equity_curve(&self) -> Vec<EquityPoint> {
+        self.equity_curve.iter().cloned().collect()
+    }
+    
+    pub fn trades(&self) -> Vec<TradeRecord> {
+        self.trades.iter().cloned().collect()
     }
     
     pub async fn run(&mut self, strategy: &mut impl Strategy, data: &[RecordBatch]) -> Result<BacktestResult> {
@@ -99,6 +238,7 @@ impl BacktestEngine {
             }),
         ));
         
+        self.peak_equity = self.portfolio.total_equity();
         self.record_equity_point();
         
         for batch in data {
@@ -195,19 +335,21 @@ impl BacktestEngine {
                 vwap: None,
             };
             
-            self.emit_event(Event::new(
-                EventType::MarketData,
-                timestamp,
-                EventPayload::MarketData(MarketDataEvent {
-                    open: bar.open,
-                    high: bar.high,
-                    low: bar.low,
-                    close: bar.close,
-                    volume: bar.volume,
-                    turnover: bar.turnover,
-                    vwap: bar.vwap,
-                }),
-            ));
+            if self.memory_config.store_market_data_events {
+                self.emit_event(Event::new(
+                    EventType::MarketData,
+                    timestamp,
+                    EventPayload::MarketData(MarketDataEvent {
+                        open: bar.open,
+                        high: bar.high,
+                        low: bar.low,
+                        close: bar.close,
+                        volume: bar.volume,
+                        turnover: bar.turnover,
+                        vwap: bar.vwap,
+                    }),
+                ));
+            }
             
             strategy.on_bar(context, &bar).await?;
             
@@ -221,7 +363,9 @@ impl BacktestEngine {
     
     async fn process_context_events(&mut self, context: &mut StrategyContext) -> Result<()> {
         for event in context.events.drain(..) {
-            self.emit_event(event.clone());
+            if self.should_store_event(&event) {
+                self.emit_event(event.clone());
+            }
             
             if let EventPayload::Signal(signal) = &event.payload {
                 let current_price = self.portfolio
@@ -264,6 +408,18 @@ impl BacktestEngine {
         Ok(())
     }
     
+    fn should_store_event(&self, event: &Event) -> bool {
+        match event.event_type {
+            EventType::MarketData => self.memory_config.store_market_data_events,
+            EventType::OrderSubmitted | EventType::OrderAccepted | 
+            EventType::OrderRejected | EventType::OrderFilled | 
+            EventType::OrderCancelled => self.memory_config.store_order_events,
+            EventType::Trade => self.memory_config.store_trade_events,
+            EventType::Start | EventType::End => true,
+            _ => true,
+        }
+    }
+    
     fn place_order(
         &mut self,
         symbol: &str,
@@ -292,30 +448,34 @@ impl BacktestEngine {
         
         let order_id = order.id;
         
-        self.emit_event(Event::new(
-            EventType::OrderSubmitted,
-            time,
-            EventPayload::OrderSubmitted(OrderSubmittedEvent {
-                order_id,
-                order_type,
-                order_side: side,
-                symbol: symbol.to_string(),
-                quantity,
-                price,
-                stop_price,
-            }),
-        ));
+        if self.memory_config.store_order_events {
+            self.emit_event(Event::new(
+                EventType::OrderSubmitted,
+                time,
+                EventPayload::OrderSubmitted(OrderSubmittedEvent {
+                    order_id,
+                    order_type,
+                    order_side: side,
+                    symbol: symbol.to_string(),
+                    quantity,
+                    price,
+                    stop_price,
+                }),
+            ));
+        }
         
         self.order_manager.submit(order)?;
         self.order_manager.accept(order_id, time)?;
         
-        self.emit_event(Event::new(
-            EventType::OrderAccepted,
-            time,
-            EventPayload::OrderAccepted(OrderAcceptedEvent {
-                order_id,
-            }),
-        ));
+        if self.memory_config.store_order_events {
+            self.emit_event(Event::new(
+                EventType::OrderAccepted,
+                time,
+                EventPayload::OrderAccepted(OrderAcceptedEvent {
+                    order_id,
+                }),
+            ));
+        }
         
         let execution_price = price.unwrap_or(
             self.portfolio
@@ -349,29 +509,58 @@ impl BacktestEngine {
                 time,
             )?;
             
-            self.emit_event(Event::new(
-                EventType::OrderFilled,
-                time,
-                EventPayload::OrderFilled(OrderFilledEvent {
-                    order_id,
-                    fill_quantity: execution.fill_quantity,
-                    fill_price: execution.fill_price,
-                    commission: execution.commission,
-                    slippage: execution.slippage,
-                    remaining_quantity: 0.0,
-                }),
-            ));
+            if self.memory_config.store_order_events {
+                self.emit_event(Event::new(
+                    EventType::OrderFilled,
+                    time,
+                    EventPayload::OrderFilled(OrderFilledEvent {
+                        order_id,
+                        fill_quantity: execution.fill_quantity,
+                        fill_price: execution.fill_price,
+                        commission: execution.commission,
+                        slippage: execution.slippage,
+                        remaining_quantity: 0.0,
+                    }),
+                ));
+            }
         }
         
         Ok(order_id)
     }
     
     fn emit_event(&mut self, event: Event) {
+        self.event_counter += 1;
+        
+        if self.memory_config.event_sampling_rate > 1 {
+            if self.event_counter % self.memory_config.event_sampling_rate != 0 {
+                self.event_count.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+        }
+        
         self.events.push(event);
         self.event_count.fetch_add(1, Ordering::Relaxed);
     }
     
     fn record_equity_point(&mut self) {
+        self.equity_counter += 1;
+        
+        let current_equity = self.portfolio.total_equity();
+        
+        if current_equity > self.peak_equity {
+            self.peak_equity = current_equity;
+        }
+        
+        if self.peak_equity > 0.0 {
+            self.current_drawdown = (self.peak_equity - current_equity) / self.peak_equity;
+        }
+        
+        if self.memory_config.equity_sampling_rate > 1 {
+            if self.equity_counter % self.memory_config.equity_sampling_rate != 0 {
+                return;
+            }
+        }
+        
         let timestamp = DateTime::from_timestamp_nanos(self.current_time as i64)
             .unwrap_or_else(|| DateTime::from_naive_utc_and_offset(
                 chrono::NaiveDateTime::default(),
@@ -380,7 +569,7 @@ impl BacktestEngine {
         
         let equity_point = EquityPoint {
             timestamp,
-            equity: self.portfolio.total_equity(),
+            equity: current_equity,
             cash: self.portfolio.cash,
             position_value: self.portfolio.position_value(),
         };
@@ -392,7 +581,9 @@ impl BacktestEngine {
         let final_equity = self.portfolio.total_equity();
         let total_return = (final_equity - self.config.initial_capital) / self.config.initial_capital;
         
-        let returns: Vec<f64> = self.equity_curve
+        let equity_points: Vec<EquityPoint> = self.equity_curve();
+        
+        let returns: Vec<f64> = equity_points
             .windows(2)
             .filter_map(|w| {
                 if w[0].equity > 0.0 {
@@ -416,7 +607,11 @@ impl BacktestEngine {
         };
         
         let max_drawdown = self.calculate_max_drawdown();
-        let annualized_return = (1.0 + total_return).powf(252.0 / self.equity_curve.len() as f64) - 1.0;
+        let annualized_return = if !equity_points.is_empty() {
+            (1.0 + total_return).powf(252.0 / equity_points.len() as f64) - 1.0
+        } else {
+            0.0
+        };
         
         BacktestResult {
             config: self.config.clone(),
@@ -435,20 +630,22 @@ impl BacktestEngine {
             avg_loss: 0.0,
             avg_holding_period: 0,
             final_equity,
-            equity_curve: self.equity_curve.clone(),
-            trade_history: self.trades.clone(),
+            equity_curve: equity_points,
+            trade_history: self.trades(),
         }
     }
     
     fn calculate_max_drawdown(&self) -> f64 {
-        if self.equity_curve.is_empty() {
+        let equity_points = self.equity_curve();
+        
+        if equity_points.is_empty() {
             return 0.0;
         }
         
-        let mut peak = self.equity_curve[0].equity;
+        let mut peak = equity_points[0].equity;
         let mut max_drawdown = 0.0;
         
-        for point in &self.equity_curve {
+        for point in &equity_points {
             if point.equity > peak {
                 peak = point.equity;
             }
@@ -464,12 +661,10 @@ impl BacktestEngine {
     
     pub fn pause(&self) {
         self.is_paused.store(true, Ordering::Release);
-        self.state = BacktestState::Paused;
     }
     
     pub fn resume(&self) {
         self.is_paused.store(false, Ordering::Release);
-        self.state = BacktestState::Running;
     }
     
     pub fn stop(&self) {

@@ -1,9 +1,6 @@
 use crate::error::{Result, SharedMemoryError};
-use memmap2::{Mmap, MmapMut};
 use serde::{de::DeserializeOwned, Serialize};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
 use uuid::Uuid;
 
 const SEGMENT_HEADER_SIZE: usize = 128;
@@ -27,7 +24,7 @@ pub struct SharedMemorySegment {
     pub size: usize,
     header: *mut SegmentHeader,
     data: *mut u8,
-    mmap: MmapMut,
+    _shmem: shared_memory::Shmem,
     _owner: bool,
 }
 
@@ -45,21 +42,14 @@ impl SharedMemorySegment {
         
         let actual_size = size + SEGMENT_HEADER_SIZE;
         
-        let shmem = shared_memory::SharedMemory::create(
-            name,
-            true,
-            true,
-            actual_size,
-        )
-        .map_err(|e| SharedMemoryError::SharedMemory(e.to_string()))?;
-        
-        let mmap = unsafe {
-            MmapMut::map_mut(&shmem)
-                .map_err(|e| SharedMemoryError::Mmap(e.to_string()))?
-        };
+        let shmem = shared_memory::ShmemConf::new()
+            .os_id(name)
+            .size(actual_size)
+            .create()
+            .map_err(|e| SharedMemoryError::SharedMemory(e.to_string()))?;
         
         let id = Uuid::new_v4();
-        let header_ptr = mmap.as_ptr() as *mut SegmentHeader;
+        let header_ptr = shmem.as_ptr() as *mut SegmentHeader;
         
         unsafe {
             let header = &mut *header_ptr;
@@ -76,7 +66,7 @@ impl SharedMemorySegment {
             header.modified_at = AtomicU64::new(header.created_at);
         }
         
-        let data_ptr = unsafe { mmap.as_ptr().add(SEGMENT_HEADER_SIZE) as *mut u8 };
+        let data_ptr = unsafe { shmem.as_ptr().add(SEGMENT_HEADER_SIZE) as *mut u8 };
         
         Ok(Self {
             id,
@@ -84,29 +74,22 @@ impl SharedMemorySegment {
             size: actual_size,
             header: header_ptr,
             data: data_ptr,
-            mmap,
+            _shmem: shmem,
             _owner: true,
         })
     }
     
     pub fn open(name: &str) -> Result<Self> {
-        let shmem = shared_memory::SharedMemory::open(
-            name,
-            true,
-            true,
-        )
-        .map_err(|e| SharedMemoryError::SharedMemory(e.to_string()))?;
+        let shmem = shared_memory::ShmemConf::new()
+            .os_id(name)
+            .open()
+            .map_err(|e| SharedMemoryError::SharedMemory(e.to_string()))?;
         
         let size = shmem.len();
-        let mmap = unsafe {
-            MmapMut::map_mut(&shmem)
-                .map_err(|e| SharedMemoryError::Mmap(e.to_string()))?
-        };
-        
-        let header_ptr = mmap.as_ptr() as *mut SegmentHeader;
+        let header_ptr = shmem.as_ptr() as *mut SegmentHeader;
         let id = unsafe { (*header_ptr).segment_id };
         
-        let data_ptr = unsafe { mmap.as_ptr().add(SEGMENT_HEADER_SIZE) as *mut u8 };
+        let data_ptr = unsafe { shmem.as_ptr().add(SEGMENT_HEADER_SIZE) as *mut u8 };
         
         unsafe {
             (*header_ptr).reference_count.fetch_add(1, Ordering::SeqCst);
@@ -118,7 +101,7 @@ impl SharedMemorySegment {
             size,
             header: header_ptr,
             data: data_ptr,
-            mmap,
+            _shmem: shmem,
             _owner: false,
         })
     }
@@ -212,7 +195,10 @@ impl Drop for SharedMemorySegment {
         unsafe {
             let count = (*self.header).reference_count.fetch_sub(1, Ordering::SeqCst);
             if count == 1 && self._owner {
-                let _ = shared_memory::SharedMemory::delete(&self.name);
+                let _ = shared_memory::ShmemConf::new()
+                    .os_id(&self.name)
+                    .open()
+                    .map(|mut shmem| shmem.set_owner(true));
             }
         }
     }

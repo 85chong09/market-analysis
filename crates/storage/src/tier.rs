@@ -1,6 +1,6 @@
 use crate::error::{Result, StorageError};
+use crate::lru::LruCache;
 use arrow::record_batch::RecordBatch;
-use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -111,14 +111,34 @@ pub trait StorageBackend: Send + Sync + 'static {
 }
 
 pub struct MemoryBackend {
-    data: DashMap<String, RecordBatch>,
+    data: LruCache<String, RecordBatch>,
     stats: TierStats,
 }
 
 impl MemoryBackend {
     pub fn new(capacity_bytes: u64) -> Self {
+        let max_objects = (capacity_bytes / 1024) as usize;
+        let data = LruCache::with_size_calculator(
+            max_objects.max(100),
+            capacity_bytes,
+            |batch: &RecordBatch| batch.get_array_memory_size() as u64,
+        );
+        
         Self {
-            data: DashMap::new(),
+            data,
+            stats: TierStats::new(StorageTier::Memory, capacity_bytes),
+        }
+    }
+    
+    pub fn with_limits(capacity_bytes: u64, max_objects: usize) -> Self {
+        let data = LruCache::with_size_calculator(
+            max_objects.max(100),
+            capacity_bytes,
+            |batch: &RecordBatch| batch.get_array_memory_size() as u64,
+        );
+        
+        Self {
+            data,
             stats: TierStats::new(StorageTier::Memory, capacity_bytes),
         }
     }
@@ -130,10 +150,10 @@ impl StorageBackend for MemoryBackend {
     }
     
     fn get(&self, key: &str) -> Result<Option<RecordBatch>> {
-        match self.data.get(key) {
-            Some(batch) => {
+        match self.data.get(&key.to_string()) {
+            Some(batch_arc) => {
                 self.stats.hit_count.fetch_add(1, Ordering::Relaxed);
-                Ok(Some(batch.clone()))
+                Ok(Some((*batch_arc).clone()))
             }
             None => {
                 self.stats.miss_count.fetch_add(1, Ordering::Relaxed);
@@ -144,13 +164,13 @@ impl StorageBackend for MemoryBackend {
     
     fn put(&self, key: &str, batch: &RecordBatch) -> Result<()> {
         let size = batch.get_array_memory_size() as u64;
-        let available = self.capacity() - self.stats.used_bytes.load(Ordering::Relaxed);
         
-        if size > available {
-            return Err(StorageError::TierFull);
+        if let Some(evicted) = self.data.put(key.to_string(), batch.clone()) {
+            let evicted_size = evicted.get_array_memory_size() as u64;
+            self.stats.used_bytes.fetch_sub(evicted_size, Ordering::Relaxed);
+            self.stats.object_count.fetch_sub(1, Ordering::Relaxed);
         }
         
-        self.data.insert(key.to_string(), batch.clone());
         self.stats.used_bytes.fetch_add(size, Ordering::Relaxed);
         self.stats.object_count.fetch_add(1, Ordering::Relaxed);
         
@@ -158,8 +178,8 @@ impl StorageBackend for MemoryBackend {
     }
     
     fn delete(&self, key: &str) -> Result<()> {
-        if let Some((_, batch)) = self.data.remove(key) {
-            let size = batch.get_array_memory_size() as u64;
+        if let Some(batch_arc) = self.data.remove(&key.to_string()) {
+            let size = batch_arc.get_array_memory_size() as u64;
             self.stats.used_bytes.fetch_sub(size, Ordering::Relaxed);
             self.stats.object_count.fetch_sub(1, Ordering::Relaxed);
         }
@@ -167,7 +187,7 @@ impl StorageBackend for MemoryBackend {
     }
     
     fn exists(&self, key: &str) -> Result<bool> {
-        Ok(self.data.contains_key(key))
+        Ok(self.data.contains(&key.to_string()))
     }
     
     fn stats(&self) -> &TierStats {
@@ -179,6 +199,6 @@ impl StorageBackend for MemoryBackend {
     }
     
     fn available(&self) -> Result<u64> {
-        Ok(self.capacity() - self.stats.used_bytes.load(Ordering::Relaxed))
+        Ok(self.capacity().saturating_sub(self.stats.used_bytes.load(Ordering::Relaxed)))
     }
 }

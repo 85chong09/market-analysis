@@ -1,9 +1,7 @@
 use crate::error::{MvccError, Result};
-use crate::version::Version;
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -19,7 +17,7 @@ pub struct Transaction {
     pub begin_ts: u64,
     pub commit_ts: Option<u64>,
     pub state: TransactionState,
-    pub writes: DashMap<String, Box<dyn erased_serde::Serialize + Send + Sync>>,
+    pub writes: DashMap<String, Vec<u8>>,
     pub reads: DashMap<String, u64>,
 }
 
@@ -35,14 +33,13 @@ impl Transaction {
         }
     }
     
-    pub fn read<T: Clone + 'static>(&self, key: &str) -> Result<Option<T>> {
+    pub fn read<T: for<'de> Deserialize<'de> + Clone + 'static>(&self, key: &str) -> Result<Option<T>> {
         if self.state != TransactionState::Active {
             return Err(MvccError::InvalidState);
         }
         
         if let Some(write) = self.writes.get(key) {
-            let serialized = bincode::serialize(write.value())?;
-            let value: T = bincode::deserialize(&serialized)?;
+            let value: T = bincode::deserialize(write.value())?;
             return Ok(Some(value));
         }
         
@@ -55,7 +52,8 @@ impl Transaction {
             return Err(MvccError::InvalidState);
         }
         
-        self.writes.insert(key.to_string(), Box::new(value));
+        let serialized = bincode::serialize(&value)?;
+        self.writes.insert(key.to_string(), serialized);
         Ok(())
     }
     
@@ -94,14 +92,22 @@ pub struct TransactionManager {
     next_ts: AtomicU64,
     active_transactions: DashMap<Uuid, Transaction>,
     committed_transactions: DashMap<Uuid, Transaction>,
+    max_committed: usize,
+    enable_vacuum: bool,
 }
 
 impl TransactionManager {
     pub fn new() -> Self {
+        Self::with_config(1000, true)
+    }
+    
+    pub fn with_config(max_committed: usize, enable_vacuum: bool) -> Self {
         Self {
             next_ts: AtomicU64::new(1),
             active_transactions: DashMap::new(),
             committed_transactions: DashMap::new(),
+            max_committed,
+            enable_vacuum,
         }
     }
     
@@ -119,7 +125,29 @@ impl TransactionManager {
         self.active_transactions.remove(&txn.id);
         self.committed_transactions.insert(txn.id, txn);
         
+        if self.enable_vacuum {
+            self.vacuum_committed();
+        }
+        
         Ok(())
+    }
+    
+    fn vacuum_committed(&self) {
+        let committed = self.committed_transactions.len();
+        if committed > self.max_committed {
+            let to_remove = committed - self.max_committed;
+            
+            let mut ids: Vec<(Uuid, u64)> = self.committed_transactions
+                .iter()
+                .map(|entry| (entry.id, entry.value().commit_ts.unwrap_or(0)))
+                .collect();
+            
+            ids.sort_by_key(|&(_, ts)| ts);
+            
+            for (id, _) in ids.iter().take(to_remove) {
+                self.committed_transactions.remove(id);
+            }
+        }
     }
     
     pub fn rollback(&self, mut txn: Transaction) -> Result<()> {

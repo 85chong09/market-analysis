@@ -1,12 +1,11 @@
 use crate::error::{ActorError, Result};
-use crate::message::{ActorId, Envelope, Message};
+use crate::message::{ActorId, Envelope};
 use async_trait::async_trait;
 use crossbeam_channel::{bounded, Receiver, Sender};
 use dashmap::DashMap;
 use parking_lot::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use uuid::Uuid;
 
 #[async_trait]
 pub trait Actor: Send + Sync + 'static {

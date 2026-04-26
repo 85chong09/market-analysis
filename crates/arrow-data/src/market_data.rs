@@ -1,6 +1,5 @@
 use crate::error::{ArrowDataError, Result};
 use crate::schema::create_market_data_schema;
-use arrow::array::{Float64Array, StringArray, TimestampNanosecondArray, UInt64Array};
 use arrow::record_batch::RecordBatch;
 use chrono::{DateTime, NaiveDateTime, Utc};
 use rand::Rng;
@@ -54,53 +53,44 @@ impl KLine {
 }
 
 pub fn klines_to_record_batch(klines: &[KLine]) -> Result<RecordBatch> {
+    use arrow::array::{
+        Float64Builder, StringBuilder, TimestampNanosecondBuilder, UInt64Builder,
+    };
+    
     let schema = create_market_data_schema();
+    let len = klines.len();
     
-    let timestamps: Vec<i64> = klines.iter()
-        .map(|k| k.timestamp.timestamp_nanos_opt().unwrap_or(0))
-        .collect();
+    let mut timestamp_builder = TimestampNanosecondBuilder::with_capacity(len);
+    let mut symbol_builder = StringBuilder::with_capacity(len, len * 10);
+    let mut open_builder = Float64Builder::with_capacity(len);
+    let mut high_builder = Float64Builder::with_capacity(len);
+    let mut low_builder = Float64Builder::with_capacity(len);
+    let mut close_builder = Float64Builder::with_capacity(len);
+    let mut volume_builder = UInt64Builder::with_capacity(len);
+    let mut turnover_builder = Float64Builder::with_capacity(len);
+    let mut vwap_builder = Float64Builder::with_capacity(len);
     
-    let symbols: Vec<&str> = klines.iter()
-        .map(|k| k.symbol.as_str())
-        .collect();
+    for kline in klines {
+        timestamp_builder.append_value(kline.timestamp.timestamp_nanos_opt().unwrap_or(0));
+        symbol_builder.append_value(&kline.symbol);
+        open_builder.append_value(kline.open);
+        high_builder.append_value(kline.high);
+        low_builder.append_value(kline.low);
+        close_builder.append_value(kline.close);
+        volume_builder.append_value(kline.volume);
+        turnover_builder.append_option(kline.turnover);
+        vwap_builder.append_option(kline.vwap);
+    }
     
-    let opens: Vec<f64> = klines.iter()
-        .map(|k| k.open)
-        .collect();
-    
-    let highs: Vec<f64> = klines.iter()
-        .map(|k| k.high)
-        .collect();
-    
-    let lows: Vec<f64> = klines.iter()
-        .map(|k| k.low)
-        .collect();
-    
-    let closes: Vec<f64> = klines.iter()
-        .map(|k| k.close)
-        .collect();
-    
-    let volumes: Vec<u64> = klines.iter()
-        .map(|k| k.volume)
-        .collect();
-    
-    let turnovers: Vec<Option<f64>> = klines.iter()
-        .map(|k| k.turnover)
-        .collect();
-    
-    let vwaps: Vec<Option<f64>> = klines.iter()
-        .map(|k| k.vwap)
-        .collect();
-    
-    let timestamp_array = TimestampNanosecondArray::from(timestamps);
-    let symbol_array = StringArray::from(symbols);
-    let open_array = Float64Array::from(opens);
-    let high_array = Float64Array::from(highs);
-    let low_array = Float64Array::from(lows);
-    let close_array = Float64Array::from(closes);
-    let volume_array = UInt64Array::from(volumes);
-    let turnover_array = Float64Array::from(turnovers);
-    let vwap_array = Float64Array::from(vwaps);
+    let timestamp_array = timestamp_builder.finish();
+    let symbol_array = symbol_builder.finish();
+    let open_array = open_builder.finish();
+    let high_array = high_builder.finish();
+    let low_array = low_builder.finish();
+    let close_array = close_builder.finish();
+    let volume_array = volume_builder.finish();
+    let turnover_array = turnover_builder.finish();
+    let vwap_array = vwap_builder.finish();
     
     let batch = RecordBatch::try_new(
         schema,
