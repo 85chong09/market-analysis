@@ -440,7 +440,7 @@ pub fn get_storage_info(state: State<'_, Arc<AppState>>) -> StorageInfo {
 }
 
 #[tauri::command]
-pub fn clear_cache(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+pub fn clear_cache(_state: State<'_, Arc<AppState>>) -> Result<(), String> {
     Ok(())
 }
 
@@ -559,13 +559,10 @@ pub fn save_datasource(
     let id = request.id.unwrap_or_else(Uuid::new_v4);
     let now = Utc::now();
     
-    let existing = state.datasources.get(&id);
-    let source_type = existing
-        .map(|e| e.source_type.clone())
-        .unwrap_or(DataSourceType::Custom);
-    let created_at = existing
-        .map(|e| e.created_at)
-        .unwrap_or(now);
+    let (source_type, created_at) = match state.datasources.get(&id) {
+        Some(existing) => (existing.source_type.clone(), existing.created_at),
+        None => (DataSourceType::Custom, now),
+    };
     
     let datasource = DataSource {
         id,
