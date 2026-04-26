@@ -1,13 +1,12 @@
 use crate::error::{ArrowDataError, Result};
-use crate::market_data::{generate_simulated_data, klines_to_record_batch, KLine};
+use crate::market_data::{klines_to_record_batch, KLine};
 use crate::mmap::{write_arrow_file, MemoryMappedArrowFile};
 use arrow::record_batch::RecordBatch;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Utc};
 use dashmap::DashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
-use uuid::Uuid;
 
+#[derive(Clone, Debug)]
 pub struct PartitionKey {
     pub symbol: String,
     pub year: i32,
@@ -139,7 +138,7 @@ impl StorageEngine {
             return true;
         }
         
-        let partition_start = DateTime::from_naive_utc_and_offset(
+        let partition_start: DateTime<Utc> = DateTime::from_naive_utc_and_offset(
             chrono::NaiveDate::from_ymd_opt(key.year, key.month, 1)
                 .unwrap()
                 .and_hms_opt(0, 0, 0)
@@ -153,7 +152,7 @@ impl StorageEngine {
             chrono::NaiveDate::from_ymd_opt(key.year, key.month + 1, 1)
         };
         
-        let partition_end = DateTime::from_naive_utc_and_offset(
+        let partition_end: DateTime<Utc> = DateTime::from_naive_utc_and_offset(
             next_month
                 .unwrap()
                 .and_hms_opt(0, 0, 0)

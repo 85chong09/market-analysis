@@ -9,6 +9,7 @@ arrow-schema = { workspace = true }
 parquet = { workspace = true }
 memmap2 = { workspace = true }
 serde = { workspace = true }
+bincode = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 log = { workspace = true }
@@ -16,3 +17,6 @@ chrono = { workspace = true }
 uuid = { workspace = true }
 ahash = { workspace = true }
 dashmap = { workspace = true }
+parking_lot = { workspace = true }
+rand = { workspace = true }
+tempfile = "3.10.1"

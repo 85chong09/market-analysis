@@ -11,6 +11,9 @@ pub enum BacktestError {
     #[error("Data not found: {0}")]
     DataNotFound(String),
     
+    #[error("Type mismatch")]
+    TypeMismatch,
+    
     #[error("Strategy error: {0}")]
     StrategyError(String),
     

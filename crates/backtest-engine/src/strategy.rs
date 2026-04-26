@@ -1,5 +1,5 @@
 use crate::error::{BacktestError, Result};
-use crate::event::Event;
+use crate::event::{Event, EventPayload, SignalEvent, SignalType};
 use crate::types::*;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

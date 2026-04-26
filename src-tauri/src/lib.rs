@@ -1,8 +1,6 @@
 pub mod commands;
-pub mod state;
 
 pub use commands::*;
-pub use state::*;
 
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
@@ -11,38 +9,36 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Serialize)]
 pub struct AppState {
     pub data_dir: PathBuf,
+    #[serde(skip)]
     pub backtests: DashMap<Uuid, BacktestState>,
+    #[serde(skip)]
     pub strategies: DashMap<Uuid, StrategyInfo>,
+    #[serde(skip)]
     pub symbols: DashMap<String, SymbolInfo>,
+    #[serde(skip)]
     pub event_counter: AtomicU64,
 }
 
 impl AppState {
-    pub fn new() -> Self {
+    pub fn new() -> Arc<Self> {
         let data_dir = dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("market-analysis");
         
-        Self {
+        Arc::new(Self {
             data_dir,
             backtests: DashMap::new(),
             strategies: DashMap::new(),
             symbols: DashMap::new(),
             event_counter: AtomicU64::new(0),
-        }
+        })
     }
     
     pub fn next_event_id(&self) -> u64 {
         self.event_counter.fetch_add(1, Ordering::SeqCst)
-    }
-}
-
-impl Default for AppState {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

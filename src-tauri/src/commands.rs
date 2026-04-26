@@ -1,9 +1,8 @@
 use crate::*;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use tauri::{Emitter, State, Window};
 use uuid::Uuid;
 
@@ -14,7 +13,7 @@ pub fn greet(name: &str) -> String {
 
 #[tauri::command]
 pub fn create_backtest(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     config: BacktestConfig,
 ) -> Result<Uuid, String> {
     let id = Uuid::new_v4();
@@ -39,7 +38,7 @@ pub fn create_backtest(
 
 #[tauri::command]
 pub async fn start_backtest(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     window: Window,
     backtest_id: Uuid,
 ) -> Result<(), String> {
@@ -57,11 +56,11 @@ pub async fn start_backtest(
     
     drop(backtest);
     
-    let state_clone = state.inner().clone();
+    let state_clone = Arc::clone(state.inner());
     let window_clone = window.clone();
     
     tokio::spawn(async move {
-        if let Err(e) = run_backtest_task(state_clone.clone(), window_clone.clone(), backtest_id).await {
+        if let Err(e) = run_backtest_task(Arc::clone(&state_clone), window_clone.clone(), backtest_id).await {
             if let Some(mut backtest) = state_clone.backtests.get_mut(&backtest_id) {
                 backtest.status = BacktestStatus::Error;
                 backtest.error = Some(e.to_string());
@@ -80,7 +79,7 @@ pub async fn start_backtest(
 }
 
 async fn run_backtest_task(
-    state: AppState,
+    state: Arc<AppState>,
     window: Window,
     backtest_id: Uuid,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -150,7 +149,7 @@ async fn run_backtest_task(
 }
 
 #[tauri::command]
-pub fn pause_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<(), String> {
+pub fn pause_backtest(state: State<'_, Arc<AppState>>, backtest_id: Uuid) -> Result<(), String> {
     let mut backtest = state.backtests
         .get_mut(&backtest_id)
         .ok_or_else(|| format!("Backtest not found: {}", backtest_id))?;
@@ -165,7 +164,7 @@ pub fn pause_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<(
 }
 
 #[tauri::command]
-pub fn resume_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<(), String> {
+pub fn resume_backtest(state: State<'_, Arc<AppState>>, backtest_id: Uuid) -> Result<(), String> {
     let mut backtest = state.backtests
         .get_mut(&backtest_id)
         .ok_or_else(|| format!("Backtest not found: {}", backtest_id))?;
@@ -180,7 +179,7 @@ pub fn resume_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<
 }
 
 #[tauri::command]
-pub fn stop_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<(), String> {
+pub fn stop_backtest(state: State<'_, Arc<AppState>>, backtest_id: Uuid) -> Result<(), String> {
     let mut backtest = state.backtests
         .get_mut(&backtest_id)
         .ok_or_else(|| format!("Backtest not found: {}", backtest_id))?;
@@ -191,7 +190,7 @@ pub fn stop_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<()
 }
 
 #[tauri::command]
-pub fn get_backtest_status(state: State<'_, AppState>, backtest_id: Uuid) -> Result<BacktestStatusResponse, String> {
+pub fn get_backtest_status(state: State<'_, Arc<AppState>>, backtest_id: Uuid) -> Result<BacktestStatusResponse, String> {
     let backtest = state.backtests
         .get(&backtest_id)
         .ok_or_else(|| format!("Backtest not found: {}", backtest_id))?;
@@ -209,7 +208,7 @@ pub fn get_backtest_status(state: State<'_, AppState>, backtest_id: Uuid) -> Res
 }
 
 #[tauri::command]
-pub fn get_backtest_result(state: State<'_, AppState>, backtest_id: Uuid) -> Result<Option<BacktestResult>, String> {
+pub fn get_backtest_result(state: State<'_, Arc<AppState>>, backtest_id: Uuid) -> Result<Option<BacktestResult>, String> {
     let backtest = state.backtests
         .get(&backtest_id)
         .ok_or_else(|| format!("Backtest not found: {}", backtest_id))?;
@@ -218,7 +217,7 @@ pub fn get_backtest_result(state: State<'_, AppState>, backtest_id: Uuid) -> Res
 }
 
 #[tauri::command]
-pub fn get_backtest_list(state: State<'_, AppState>) -> Vec<BacktestListItem> {
+pub fn get_backtest_list(state: State<'_, Arc<AppState>>) -> Vec<BacktestListItem> {
     state.backtests
         .iter()
         .map(|entry| BacktestListItem {
@@ -235,7 +234,7 @@ pub fn get_backtest_list(state: State<'_, AppState>) -> Vec<BacktestListItem> {
 }
 
 #[tauri::command]
-pub fn delete_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<(), String> {
+pub fn delete_backtest(state: State<'_, Arc<AppState>>, backtest_id: Uuid) -> Result<(), String> {
     state.backtests
         .remove(&backtest_id)
         .ok_or_else(|| format!("Backtest not found: {}", backtest_id))?;
@@ -245,7 +244,7 @@ pub fn delete_backtest(state: State<'_, AppState>, backtest_id: Uuid) -> Result<
 
 #[tauri::command]
 pub fn generate_simulated_data(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     symbol: String,
     start_date: String,
     end_date: String,
@@ -256,7 +255,7 @@ pub fn generate_simulated_data(
 
 #[tauri::command]
 pub fn import_data_from_csv(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     file_path: String,
     symbol: String,
 ) -> Result<(), String> {
@@ -265,7 +264,7 @@ pub fn import_data_from_csv(
 
 #[tauri::command]
 pub fn export_data_to_csv(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     symbol: String,
     output_path: String,
 ) -> Result<(), String> {
@@ -273,7 +272,7 @@ pub fn export_data_to_csv(
 }
 
 #[tauri::command]
-pub fn get_available_symbols(state: State<'_, AppState>) -> Vec<SymbolInfo> {
+pub fn get_available_symbols(state: State<'_, Arc<AppState>>) -> Vec<SymbolInfo> {
     vec![
         SymbolInfo {
             symbol: "AAPL".to_string(),
@@ -298,14 +297,14 @@ pub fn get_available_symbols(state: State<'_, AppState>) -> Vec<SymbolInfo> {
 
 #[tauri::command]
 pub fn get_data_series(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     symbol: String,
     start_date: String,
     end_date: String,
     resolution: String,
 ) -> Result<Vec<DataPoint>, String> {
     let mut points = Vec::new();
-    let mut price = 100.0;
+    let mut price: f64 = 100.0;
     
     let mut rng = rand::thread_rng();
     for i in 0..100 {
@@ -333,7 +332,7 @@ pub fn get_data_series(
 
 #[tauri::command]
 pub fn calculate_indicator(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     indicator_type: String,
     data: Vec<f64>,
     params: std::collections::HashMap<String, String>,
@@ -357,7 +356,7 @@ pub fn calculate_indicator(
 
 #[tauri::command]
 pub fn run_strategy(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     strategy_id: Uuid,
     backtest_config: BacktestConfig,
 ) -> Result<Uuid, String> {
@@ -365,7 +364,7 @@ pub fn run_strategy(
 }
 
 #[tauri::command]
-pub fn get_strategy_list(state: State<'_, AppState>) -> Vec<StrategyInfo> {
+pub fn get_strategy_list(state: State<'_, Arc<AppState>>) -> Vec<StrategyInfo> {
     state.strategies
         .iter()
         .map(|entry| entry.value().clone())
@@ -374,7 +373,7 @@ pub fn get_strategy_list(state: State<'_, AppState>) -> Vec<StrategyInfo> {
 
 #[tauri::command]
 pub fn save_strategy(
-    state: State<'_, AppState>,
+    state: State<'_, Arc<AppState>>,
     mut strategy: StrategyInfo,
 ) -> Result<Uuid, String> {
     if strategy.id.is_nil() {
@@ -390,7 +389,7 @@ pub fn save_strategy(
 }
 
 #[tauri::command]
-pub fn delete_strategy(state: State<'_, AppState>, strategy_id: Uuid) -> Result<(), String> {
+pub fn delete_strategy(state: State<'_, Arc<AppState>>, strategy_id: Uuid) -> Result<(), String> {
     state.strategies
         .remove(&strategy_id)
         .ok_or_else(|| format!("Strategy not found: {}", strategy_id))?;
@@ -399,7 +398,7 @@ pub fn delete_strategy(state: State<'_, AppState>, strategy_id: Uuid) -> Result<
 }
 
 #[tauri::command]
-pub fn get_system_stats(state: State<'_, AppState>) -> SystemStats {
+pub fn get_system_stats(state: State<'_, Arc<AppState>>) -> SystemStats {
     SystemStats {
         total_backtests: state.backtests.len(),
         running_backtests: state.backtests
@@ -416,7 +415,7 @@ pub fn get_system_stats(state: State<'_, AppState>) -> SystemStats {
 }
 
 #[tauri::command]
-pub fn get_storage_info(state: State<'_, AppState>) -> StorageInfo {
+pub fn get_storage_info(state: State<'_, Arc<AppState>>) -> StorageInfo {
     StorageInfo {
         total_size_bytes: 1024 * 1024 * 1024 * 100,
         used_size_bytes: 1024 * 1024 * 1024 * 10,
@@ -441,7 +440,7 @@ pub fn get_storage_info(state: State<'_, AppState>) -> StorageInfo {
 }
 
 #[tauri::command]
-pub fn clear_cache(state: State<'_, AppState>) -> Result<(), String> {
+pub fn clear_cache(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     Ok(())
 }
 

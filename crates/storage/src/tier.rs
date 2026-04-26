@@ -1,11 +1,8 @@
-use crate::error::{Result, StorageError};
+use crate::error::Result;
 use crate::lru::LruCache;
 use arrow::record_batch::RecordBatch;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
-use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum StorageTier {
@@ -49,7 +46,6 @@ impl StorageTier {
     }
 }
 
-#[derive(Clone, Debug)]
 pub struct TierStats {
     pub tier: StorageTier,
     pub total_bytes: u64,

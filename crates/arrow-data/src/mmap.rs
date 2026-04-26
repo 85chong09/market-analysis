@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 pub struct MemoryMappedArrowFile {
     path: String,
+    file: File,
     mmap: Mmap,
-    reader: Option<FileReader<std::io::Cursor<Mmap>>>,
 }
 
 impl MemoryMappedArrowFile {
@@ -18,31 +18,16 @@ impl MemoryMappedArrowFile {
         let file = File::open(path)?;
         let mmap = unsafe { Mmap::map(&file)? };
         
-        let cursor = std::io::Cursor::new(mmap.clone());
-        let reader = FileReader::try_new(cursor, None)?;
-        
         Ok(Self {
             path: path.to_string_lossy().into_owned(),
+            file,
             mmap,
-            reader: Some(reader),
-        })
-    }
-    
-    pub fn from_bytes(data: Vec<u8>) -> Result<Self> {
-        let mmap = Mmap::from(data);
-        let cursor = std::io::Cursor::new(mmap.clone());
-        let reader = FileReader::try_new(cursor, None)?;
-        
-        Ok(Self {
-            path: String::from("memory"),
-            mmap,
-            reader: Some(reader),
         })
     }
     
     pub fn read_all_batches(&mut self) -> Result<Vec<RecordBatch>> {
-        let reader = self.reader.take()
-            .ok_or_else(|| ArrowDataError::DataNotLoaded("Reader already consumed".into()))?;
+        let cursor = std::io::Cursor::new(&self.mmap);
+        let reader = FileReader::try_new(cursor, None)?;
         
         let batches: Result<Vec<RecordBatch>> = reader
             .map(|batch| batch.map_err(ArrowDataError::Arrow))
@@ -52,11 +37,9 @@ impl MemoryMappedArrowFile {
     }
     
     pub fn schema(&self) -> Result<Arc<arrow::datatypes::Schema>> {
-        if let Some(reader) = &self.reader {
-            Ok(reader.schema())
-        } else {
-            Err(ArrowDataError::DataNotLoaded("Reader not available".into()))
-        }
+        let cursor = std::io::Cursor::new(&self.mmap);
+        let reader = FileReader::try_new(cursor, None)?;
+        Ok(reader.schema())
     }
     
     pub fn len(&self) -> usize {

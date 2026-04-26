@@ -436,6 +436,9 @@ impl BacktestEngine {
             (Some(_), Some(_)) => OrderType::StopLimit,
         };
         
+        let order_type_cloned = order_type.clone();
+        let side_cloned = side.clone();
+        
         let order = Order::new(
             order_type,
             side.clone(),
@@ -454,8 +457,8 @@ impl BacktestEngine {
                 time,
                 EventPayload::OrderSubmitted(OrderSubmittedEvent {
                     order_id,
-                    order_type,
-                    order_side: side,
+                    order_type: order_type_cloned,
+                    order_side: side_cloned,
                     symbol: symbol.to_string(),
                     quantity,
                     price,
@@ -485,7 +488,7 @@ impl BacktestEngine {
         );
         
         let execution = self.execution_engine.execute_market_order(
-            side,
+            side.clone(),
             quantity,
             execution_price,
             time,
@@ -561,11 +564,7 @@ impl BacktestEngine {
             }
         }
         
-        let timestamp = DateTime::from_timestamp_nanos(self.current_time as i64)
-            .unwrap_or_else(|| DateTime::from_naive_utc_and_offset(
-                chrono::NaiveDateTime::default(),
-                Utc,
-            ));
+        let timestamp: DateTime<Utc> = DateTime::from_timestamp_nanos(self.current_time as i64);
         
         let equity_point = EquityPoint {
             timestamp,
@@ -667,7 +666,7 @@ impl BacktestEngine {
         self.is_paused.store(false, Ordering::Release);
     }
     
-    pub fn stop(&self) {
+    pub fn stop(&mut self) {
         self.is_running.store(false, Ordering::Release);
         self.is_paused.store(false, Ordering::Release);
         self.state = BacktestState::Stopped;
