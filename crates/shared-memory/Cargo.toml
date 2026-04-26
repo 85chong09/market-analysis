@@ -1,0 +1,17 @@
+[package]
+name = "shared-memory"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+shared_memory = { workspace = true }
+memmap2 = { workspace = true }
+serde = { workspace = true }
+bincode = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+uuid = { workspace = true }
+dashmap = { workspace = true }
+parking_lot = { workspace = true }
+tokio = { workspace = true }
