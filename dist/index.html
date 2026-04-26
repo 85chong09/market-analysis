@@ -142,6 +142,10 @@
             grid-template-columns: repeat(4, 1fr);
         }
         
+        .grid-cols-6 {
+            grid-template-columns: repeat(6, 1fr);
+        }
+        
         .card {
             background-color: var(--bg-card);
             border-radius: 12px;
@@ -303,6 +307,31 @@
             border-color: var(--primary);
         }
         
+        .form-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+        
+        .form-textarea {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+            outline: none;
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .form-textarea:focus {
+            border-color: var(--primary);
+        }
+        
         .table {
             width: 100%;
             border-collapse: collapse;
@@ -361,6 +390,11 @@
             color: var(--text-secondary);
         }
         
+        .badge-primary {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--primary);
+        }
+        
         .progress-bar {
             width: 100%;
             height: 8px;
@@ -413,12 +447,24 @@
             flex-direction: column;
         }
         
+        .flex-wrap {
+            flex-wrap: wrap;
+        }
+        
         .items-center {
             align-items: center;
         }
         
+        .items-start {
+            align-items: flex-start;
+        }
+        
         .justify-between {
             justify-content: space-between;
+        }
+        
+        .justify-end {
+            justify-content: flex-end;
         }
         
         .gap-2 {
@@ -429,8 +475,16 @@
             gap: 16px;
         }
         
+        .mt-2 {
+            margin-top: 8px;
+        }
+        
         .mt-4 {
             margin-top: 16px;
+        }
+        
+        .mb-2 {
+            margin-bottom: 8px;
         }
         
         .mb-4 {
@@ -451,6 +505,10 @@
         
         .text-xs {
             font-size: 12px;
+        }
+        
+        .w-full {
+            width: 100%;
         }
         
         .chart-container {
@@ -496,7 +554,7 @@
             border-radius: 16px;
             border: 1px solid var(--border-color);
             width: 100%;
-            max-width: 600px;
+            max-width: 700px;
             max-height: 90vh;
             overflow: auto;
         }
@@ -555,6 +613,275 @@
             to {
                 transform: rotate(360deg);
             }
+        }
+        
+        .detail-panel {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-top: 20px;
+        }
+        
+        .detail-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .detail-panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .detail-panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 20px;
+        }
+        
+        .detail-panel-tab {
+            padding: 12px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .detail-panel-tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .detail-panel-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        .detail-panel-content {
+            padding: 20px;
+        }
+        
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        
+        .status-indicator.success {
+            background-color: var(--success);
+        }
+        
+        .status-indicator.warning {
+            background-color: var(--warning);
+        }
+        
+        .status-indicator.danger {
+            background-color: var(--danger);
+        }
+        
+        .status-indicator.secondary {
+            background-color: var(--text-secondary);
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 26px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--bg-hover);
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+        
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .toggle-slider {
+            background-color: var(--primary);
+        }
+        
+        input:checked + .toggle-slider:before {
+            transform: translateX(22px);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-hover));
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .stat-card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        
+        .stat-card-icon.primary {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--primary);
+        }
+        
+        .stat-card-icon.success {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+        
+        .stat-card-icon.warning {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+        
+        .stat-card-icon.danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+        
+        .stat-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .stat-card-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin: 4px 0 0 0;
+        }
+        
+        .rule-card {
+            background-color: var(--bg-dark);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .rule-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .rule-card-name {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .rule-card-type {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background-color: var(--bg-hover);
+            color: var(--text-secondary);
+        }
+        
+        .rule-card-config {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-family: 'Courier New', monospace;
+            background-color: rgba(0,0,0,0.3);
+            padding: 8px;
+            border-radius: 4px;
+            margin-top: 8px;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 16px 24px;
+            border-radius: 8px;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .toast.success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .toast.error {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .toast.warning {
+            background-color: var(--warning);
+            color: var(--bg-dark);
+        }
+        
+        .toast.info {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .divider {
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 16px 0;
+        }
+        
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
         }
     </style>
 </head>
@@ -1190,7 +1517,10 @@
                                 <th>状态</th>
                                 <th>名称</th>
                                 <th>类型</th>
-                                <th>描述</th>
+                                <th>角色</th>
+                                <th>健康状态</th>
+                                <th>数据质量</th>
+                                <th>错误率</th>
                                 <th>最后测试</th>
                                 <th>操作</th>
                             </tr>
@@ -1211,6 +1541,613 @@
                         </svg>
                         <p>暂无实盘数据源</p>
                         <p class="text-sm text-gray-400 mt-2">点击"新增数据源"按钮添加实盘数据源</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="datasource-detail-panel" class="detail-panel hidden">
+                <div class="detail-panel-header">
+                    <div class="detail-panel-title">
+                        <span id="detail-datasource-name">-</span>
+                        <span id="detail-datasource-role" class="badge badge-secondary">-</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="btn btn-sm btn-secondary" onclick="testCurrentDatasource()">测试连接</button>
+                        <button class="btn btn-sm btn-secondary" onclick="editCurrentDatasource()">编辑</button>
+                        <button class="btn btn-sm btn-danger" onclick="closeDetailPanel()">关闭</button>
+                    </div>
+                </div>
+                
+                <div class="detail-panel-tabs">
+                    <div class="detail-panel-tab active" onclick="switchDetailTab('overview')">概览</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('health-check')">健康检查</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('circuit-breaker')">熔断器</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('failover')">故障转移</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('alert')">告警配置</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('statistics')">统计信息</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('validation')">验证规则</div>
+                </div>
+                
+                <div id="detail-tab-overview" class="detail-panel-content">
+                    <div class="grid grid-cols-4 mb-4">
+                        <div class="stat-card">
+                            <div class="stat-card-icon primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12,6 12,12 16,14"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-total-requests">0</p>
+                            <p class="stat-card-label">总请求数</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon success">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22,4 12,14.01 9,11.01"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-success-rate">0%</p>
+                            <p class="stat-card-label">成功率</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon warning">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-avg-response">0ms</p>
+                            <p class="stat-card-label">平均响应时间</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon danger">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26 12,2"></polygon>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-error-rate">0%</p>
+                            <p class="stat-card-label">错误率</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">基本信息</div>
+                            <div class="form-group">
+                                <label class="form-label">数据源类型</label>
+                                <p class="text-sm" id="detail-source-type">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">描述</label>
+                                <p class="text-sm" id="detail-description">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">创建时间</label>
+                                <p class="text-sm" id="detail-created-at">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">状态信息</div>
+                            <div class="form-group">
+                                <label class="form-label">连接状态</label>
+                                <p class="text-sm" id="detail-status">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">健康状态</label>
+                                <p class="text-sm" id="detail-health-status">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最后测试时间</label>
+                                <p class="text-sm" id="detail-last-test">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-health-check" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">健康检查配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用健康检查</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="hc-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">检查间隔 (秒)</label>
+                                <input type="number" class="form-input" id="hc-interval" value="60" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">超时时间 (秒)</label>
+                                <input type="number" class="form-input" id="hc-timeout" value="30" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败阈值</label>
+                                <input type="number" class="form-input" id="hc-failure-threshold" value="3" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">成功阈值</label>
+                                <input type="number" class="form-input" id="hc-success-threshold" value="2" min="1">
+                            </div>
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveHealthCheckConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">健康检查状态</div>
+                            <div class="form-group">
+                                <label class="form-label">上次检查时间</label>
+                                <p class="text-sm" id="hc-last-check">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次成功时间</label>
+                                <p class="text-sm" id="hc-last-success">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次失败时间</label>
+                                <p class="text-sm" id="hc-last-failure">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">连续失败次数</label>
+                                <p class="text-sm" id="hc-consecutive-failures">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">连续成功次数</label>
+                                <p class="text-sm" id="hc-consecutive-successes">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">平均响应时间</label>
+                                <p class="text-sm" id="hc-avg-response">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次响应时间</label>
+                                <p class="text-sm" id="hc-last-response">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-circuit-breaker" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">熔断器配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用熔断器</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="cb-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败阈值</label>
+                                <input type="number" class="form-input" id="cb-failure-threshold" value="5" min="1">
+                                <p class="text-xs text-gray-400 mt-1">连续失败次数达到此值时熔断</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">恢复超时 (秒)</label>
+                                <input type="number" class="form-input" id="cb-recovery-timeout" value="60" min="1">
+                                <p class="text-xs text-gray-400 mt-1">熔断后等待此时间再尝试半开状态</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">半开状态最大调用数</label>
+                                <input type="number" class="form-input" id="cb-half-open-max" value="3" min="1">
+                                <p class="text-xs text-gray-400 mt-1">半开状态下允许的最大调用次数</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button class="btn btn-primary" onclick="saveCircuitBreakerConfig()">保存配置</button>
+                                <button class="btn btn-danger" onclick="resetCircuitBreaker()">重置熔断器</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">熔断器状态</div>
+                            <div class="form-group">
+                                <label class="form-label">当前状态</label>
+                                <p class="text-sm">
+                                    <span id="cb-state" class="badge badge-secondary">Closed</span>
+                                </p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">状态变更时间</label>
+                                <p class="text-sm" id="cb-state-changed-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败计数</label>
+                                <p class="text-sm" id="cb-failure-count">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">半开状态成功计数</label>
+                                <p class="text-sm" id="cb-half-open-success-count">-</p>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">状态说明</div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator success"></span>
+                                    <span class="text-sm">Closed: 正常运行</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator warning"></span>
+                                    <span class="text-sm">HalfOpen: 尝试恢复</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator danger"></span>
+                                    <span class="text-sm">Open: 已熔断</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-failover" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">故障转移配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用故障转移</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="fo-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">角色</label>
+                                <select class="form-select" id="fo-role">
+                                    <option value="Primary">Primary - 主数据源</option>
+                                    <option value="Secondary">Secondary - 备用数据源</option>
+                                    <option value="Fallback">Fallback - 降级数据源</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">优先级</label>
+                                <input type="number" class="form-input" id="fo-priority" value="100" min="1" max="1000">
+                                <p class="text-xs text-gray-400 mt-1">数值越高优先级越高 (1-1000)</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">故障转移目标</label>
+                                <select class="form-select" id="fo-failover-to">
+                                    <option value="">自动选择</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">自动回切</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="fo-auto-failback">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <p class="text-xs text-gray-400 mt-1">主数据源恢复后自动切换回</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">回切延迟 (秒)</label>
+                                <input type="number" class="form-input" id="fo-failback-delay" value="300" min="0">
+                                <p class="text-xs text-gray-400 mt-1">主数据源恢复后等待此时间再回切</p>
+                            </div>
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveFailoverConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">故障转移状态</div>
+                            <div class="form-group">
+                                <label class="form-label">是否活跃</label>
+                                <p class="text-sm" id="fo-is-active">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">故障转移时间</label>
+                                <p class="text-sm" id="fo-failed-over-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">从哪个数据源转移</label>
+                                <p class="text-sm" id="fo-failed-over-from">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">计划回切时间</label>
+                                <p class="text-sm" id="fo-failback-scheduled-at">-</p>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">角色说明</div>
+                            <div class="flex flex-col gap-3">
+                                <div>
+                                    <span class="badge badge-primary">Primary</span>
+                                    <p class="text-xs text-gray-400 mt-1">主要数据源，优先使用</p>
+                                </div>
+                                <div>
+                                    <span class="badge badge-warning">Secondary</span>
+                                    <p class="text-xs text-gray-400 mt-1">备用数据源，Primary失败时使用</p>
+                                </div>
+                                <div>
+                                    <span class="badge badge-secondary">Fallback</span>
+                                    <p class="text-xs text-gray-400 mt-1">降级数据源，最后备选</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-alert" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">告警配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用告警</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">告警触发条件</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">连接失败</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-connection-failure">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">数据质量下降</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-data-quality">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">高延迟</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-high-latency">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">阈值设置</div>
+                            <div class="form-group">
+                                <label class="form-label">延迟阈值 (毫秒)</label>
+                                <input type="number" class="form-input" id="alert-latency-threshold" value="5000" min="100">
+                                <p class="text-xs text-gray-400 mt-1">响应时间超过此值触发高延迟告警</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">数据质量阈值</label>
+                                <input type="number" class="form-input" id="alert-quality-threshold" value="0.7" min="0" max="1" step="0.1">
+                                <p class="text-xs text-gray-400 mt-1">数据质量低于此值触发告警 (0-1)</p>
+                            </div>
+                            
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveAlertConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">通知渠道</div>
+                            <div class="form-group">
+                                <label class="form-label">已配置的渠道</label>
+                                <div id="alert-channels" class="flex flex-wrap gap-2">
+                                    <span class="badge badge-secondary">暂无配置</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">添加渠道</label>
+                                <div class="flex gap-2">
+                                    <select class="form-select" id="alert-channel-type" style="flex: 1;">
+                                        <option value="email">Email</option>
+                                        <option value="webhook">Webhook</option>
+                                        <option value="slack">Slack</option>
+                                        <option value="dingtalk">钉钉</option>
+                                        <option value="wechat">企业微信</option>
+                                    </select>
+                                    <button class="btn btn-secondary">添加</button>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">告警级别说明</div>
+                            <div class="flex flex-col gap-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-secondary">Info</span>
+                                    <span class="text-sm">信息级别</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-warning">Warning</span>
+                                    <span class="text-sm">警告级别</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-danger">Critical</span>
+                                    <span class="text-sm">严重级别</span>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <button class="btn btn-secondary w-full" onclick="navigateTo('settings')">
+                                前往系统设置配置通知渠道
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-statistics" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-4 mb-4">
+                        <div class="stat-card">
+                            <div class="stat-card-icon primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12,6 12,12 16,14"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-total">0</p>
+                            <p class="stat-card-label">总请求数</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon success">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22,4 12,14.01 9,11.01"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-success">0</p>
+                            <p class="stat-card-label">成功请求</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon danger">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-failed">0</p>
+                            <p class="stat-card-label">失败请求</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon warning">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-data-points">0</p>
+                            <p class="stat-card-label">数据点数</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">响应时间统计</div>
+                            <div class="form-group">
+                                <label class="form-label">平均响应时间</label>
+                                <p class="text-sm" id="stat-avg-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最小响应时间</label>
+                                <p class="text-sm" id="stat-min-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最大响应时间</label>
+                                <p class="text-sm" id="stat-max-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">请求速率</label>
+                                <p class="text-sm" id="stat-request-rate">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">错误统计</div>
+                            <div class="form-group">
+                                <label class="form-label">错误率</label>
+                                <p class="text-sm">
+                                    <span id="stat-error-rate" class="badge badge-success">0%</span>
+                                </p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">统计开始时间</label>
+                                <p class="text-sm" id="stat-started-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最后请求时间</label>
+                                <p class="text-sm" id="stat-last-request">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">总接收字节</label>
+                                <p class="text-sm" id="stat-total-bytes">-</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <span class="card-title">操作</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-secondary" onclick="refreshStatistics()">刷新统计</button>
+                            <button class="btn btn-danger" onclick="resetStatistics()">重置统计</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-validation" class="detail-panel-content hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">数据验证规则</span>
+                            <button class="btn btn-sm btn-primary" onclick="openModal('new-validation-rule')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                添加规则
+                            </button>
+                        </div>
+                        
+                        <div id="validation-rules-list">
+                            <div class="empty-state" style="padding: 32px;">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity: 0.5; margin-bottom: 12px;">
+                                    <path d="M9 11l3 3L22 4"></path>
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                </svg>
+                                <p class="text-sm text-gray-400">暂无验证规则</p>
+                                <p class="text-xs text-gray-500 mt-1">点击"添加规则"创建数据验证规则</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="section-title">规则类型说明</div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <span class="badge badge-primary">range_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数值是否在指定范围内</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">null_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查是否存在空值</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">duplicate_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查是否存在重复数据</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">schema_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数据结构是否符合预期</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">format_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数据格式是否正确</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">custom_script</span>
+                                <p class="text-xs text-gray-400 mt-1">执行自定义验证脚本</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1298,815 +2235,3 @@
             </div>
         </div>
     </main>
-    
-    <div id="modal-new-datasource" class="modal-overlay hidden">
-        <div class="modal" style="max-width: 700px;">
-            <div class="modal-header">
-                <h3 id="datasource-modal-title">新增数据源</h3>
-                <button class="modal-close" onclick="closeModal('new-datasource')">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" id="datasource-edit-id">
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="form-group">
-                        <label class="form-label">数据源类型</label>
-                        <select class="form-select" id="datasource-usage">
-                            <option value="backtest">回测数据源</option>
-                            <option value="live">实盘数据源</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">数据源名称</label>
-                        <select class="form-select" id="datasource-name">
-                            <option value="">选择或自定义</option>
-                            <option value="AkShare">AkShare</option>
-                            <option value="Baostock">Baostock</option>
-                            <option value="Ashare-stockAnalysis">Ashare-stockAnalysis</option>
-                            <option value="custom">自定义</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-group" id="custom-name-group" style="display: none;">
-                    <label class="form-label">自定义名称</label>
-                    <input type="text" class="form-input" id="datasource-custom-name" placeholder="输入自定义数据源名称">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">描述</label>
-                    <input type="text" class="form-input" id="datasource-description" placeholder="简要描述数据源">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">配置参数 (JSON)</label>
-                    <textarea class="form-input" id="datasource-config" style="height: 100px; font-family: 'Courier New', monospace; font-size: 13px;" placeholder='{"api_key": "your_key", "timeout": 30}'></textarea>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Python 连接脚本</label>
-                    <div class="flex justify-between items-center mb-2">
-                        <span class="text-sm text-gray-400">用于测试数据源连接是否正常</span>
-                        <div class="flex gap-2">
-                            <button class="btn btn-sm btn-secondary" onclick="generateScript()">自动生成</button>
-                            <button class="btn btn-sm btn-secondary" onclick="uploadScript()">上传文件</button>
-                        </div>
-                    </div>
-                    <textarea class="form-input" id="datasource-script" style="height: 200px; font-family: 'Courier New', monospace; font-size: 12px;" placeholder="# 在此编写 Python 连接测试脚本
-# 脚本需要输出 'SUCCESS' 表示连接成功
-# 输出其他内容表示连接失败
-
-# 示例:
-# try:
-#     import akshare as ak
-#     df = ak.stock_zh_a_spot_em()
-#     if len(df) > 0:
-#         print('SUCCESS')
-#     else:
-#         print('FAILED: No data returned')
-# except Exception as e:
-#     print(f'FAILED: {str(e)}')"></textarea>
-                    <input type="file" id="script-upload" accept=".py" style="display: none;">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeModal('new-datasource')">取消</button>
-                <button class="btn btn-primary" onclick="testDatasourceConnection()">测试连接</button>
-                <button class="btn btn-success" onclick="saveDatasource()">保存</button>
-            </div>
-        </div>
-    </div>
-    
-    <div id="modal-new-backtest" class="modal-overlay hidden">
-        <div class="modal">
-            <div class="modal-header">
-                <h3>创建新回测</h3>
-                <button class="modal-close" onclick="closeModal('new-backtest')">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">回测名称</label>
-                    <input type="text" class="form-input" placeholder="输入回测名称">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">选择策略</label>
-                    <select class="form-select">
-                        <option value="">请选择策略</option>
-                        <option value="sma">SMA Cross - 简单移动平均线交叉</option>
-                        <option value="momentum">Momentum - 动量突破</option>
-                        <option value="mean">Mean Reversion - 均值回归</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">选择标的</label>
-                    <select class="form-select" multiple style="height: 120px;">
-                        <option>AAPL - Apple Inc.</option>
-                        <option>MSFT - Microsoft Corporation</option>
-                        <option>GOOGL - Alphabet Inc.</option>
-                        <option>TSLA - Tesla Inc.</option>
-                        <option>NVDA - NVIDIA Corporation</option>
-                    </select>
-                </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="form-group">
-                        <label class="form-label">开始日期</label>
-                        <input type="date" class="form-input" value="2023-01-01">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">结束日期</label>
-                        <input type="date" class="form-input" value="2024-01-01">
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="form-group">
-                        <label class="form-label">初始资金</label>
-                        <input type="number" class="form-input" value="1000000" step="10000">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">时间周期</label>
-                        <select class="form-select">
-                            <option>1分钟</option>
-                            <option>5分钟</option>
-                            <option>15分钟</option>
-                            <option>1小时</option>
-                            <option selected>日线</option>
-                            <option>周线</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="form-group">
-                        <label class="form-label">手续费率</label>
-                        <input type="number" class="form-input" value="0.0001" step="0.0001">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">滑点</label>
-                        <input type="number" class="form-input" value="0.0001" step="0.0001">
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeModal('new-backtest')">取消</button>
-                <button class="btn btn-primary" onclick="createBacktest()">创建并运行</button>
-            </div>
-        </div>
-    </div>
-    
-    <div id="modal-new-strategy" class="modal-overlay hidden">
-        <div class="modal" style="max-width: 800px;">
-            <div class="modal-header">
-                <h3>创建新策略</h3>
-                <button class="modal-close" onclick="closeModal('new-strategy')">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="form-group">
-                        <label class="form-label">策略名称</label>
-                        <input type="text" class="form-input" placeholder="输入策略名称">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">编程语言</label>
-                        <select class="form-select">
-                            <option value="rust">Rust</option>
-                            <option value="python">Python</option>
-                            <option value="javascript">JavaScript</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">策略描述</label>
-                    <input type="text" class="form-input" placeholder="简要描述策略逻辑">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">策略代码</label>
-                    <textarea class="form-input" style="height: 300px; font-family: 'Courier New', monospace; font-size: 13px;" placeholder="// 在此编写策略代码
-// 示例: SMA交叉策略
-
-fn on_bar(ctx: &mut Context, bar: &Bar) {
-    let fast_sma = ctx.indicator(\"sma\", 5);
-    let slow_sma = ctx.indicator(\"sma\", 20);
-    
-    if fast_sma > slow_sma && ctx.position() == 0 {
-        ctx.buy(ctx.cash() * 0.95 / bar.close);
-    } else if fast_sma < slow_sma && ctx.position() > 0 {
-        ctx.sell(ctx.position());
-    }
-}"></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeModal('new-strategy')">取消</button>
-                <button class="btn btn-primary" onclick="saveStrategy()">保存策略</button>
-            </div>
-        </div>
-    </div>
-    
-    <script>
-        function navigateTo(page) {
-            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
-            document.getElementById('page-' + page).classList.remove('hidden');
-            
-            document.querySelectorAll('.sidebar-nav a').forEach(a => {
-                a.classList.remove('active');
-                if (a.dataset.page === page) {
-                    a.classList.add('active');
-                }
-            });
-        }
-        
-        document.querySelectorAll('.sidebar-nav a').forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                navigateTo(link.dataset.page);
-            });
-        });
-        
-        function openModal(modalId) {
-            document.getElementById('modal-' + modalId).classList.remove('hidden');
-        }
-        
-        function closeModal(modalId) {
-            document.getElementById('modal-' + modalId).classList.add('hidden');
-        }
-        
-        document.querySelectorAll('.modal-overlay').forEach(overlay => {
-            overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) {
-                    overlay.classList.add('hidden');
-                }
-            });
-        });
-        
-        function createBacktest() {
-            closeModal('new-backtest');
-            alert('回测任务已创建并开始运行！');
-        }
-        
-        function saveStrategy() {
-            closeModal('new-strategy');
-            alert('策略已保存！');
-        }
-        
-        function generateData() {
-            alert('模拟数据生成中...');
-        }
-        
-        function importData() {
-            alert('选择要导入的数据文件');
-        }
-        
-        function drawSimpleChart(canvasId, color) {
-            const canvas = document.getElementById(canvasId);
-            if (!canvas) return;
-            
-            const ctx = canvas.getContext('2d');
-            const container = canvas.parentElement;
-            
-            canvas.width = container.clientWidth - 32;
-            canvas.height = container.clientHeight - 32;
-            
-            const data = [];
-            let value = 100;
-            for (let i = 0; i < 50; i++) {
-                value += (Math.random() - 0.48) * 3;
-                data.push(value);
-            }
-            
-            const min = Math.min(...data);
-            const max = Math.max(...data);
-            const range = max - min || 1;
-            
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            ctx.strokeStyle = 'rgba(59, 130, 246, 0.2)';
-            ctx.lineWidth = 1;
-            for (let i = 0; i <= 4; i++) {
-                const y = (canvas.height / 4) * i;
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(canvas.width, y);
-                ctx.stroke();
-            }
-            
-            const gradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
-            gradient.addColorStop(0, color || '#3b82f6');
-            gradient.addColorStop(1, color || '#6366f1');
-            
-            ctx.strokeStyle = gradient;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            
-            data.forEach((val, i) => {
-                const x = (canvas.width / (data.length - 1)) * i;
-                const y = canvas.height - ((val - min) / range) * (canvas.height - 40) - 20;
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-            ctx.stroke();
-            
-            ctx.lineTo(canvas.width, canvas.height);
-            ctx.lineTo(0, canvas.height);
-            ctx.closePath();
-            
-            const areaGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-            areaGradient.addColorStop(0, 'rgba(59, 130, 246, 0.2)');
-            areaGradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
-            ctx.fillStyle = areaGradient;
-            ctx.fill();
-        }
-        
-        function initCharts() {
-            drawSimpleChart('equity-canvas', '#3b82f6');
-        }
-        
-        let currentDatasourceTab = 'backtest';
-        
-        function switchDatasourceTab(tab) {
-            currentDatasourceTab = tab;
-            document.querySelectorAll('#datasource-tabs .tab').forEach(t => {
-                t.classList.remove('active');
-                if (t.dataset.tab === tab) {
-                    t.classList.add('active');
-                }
-            });
-            
-            document.querySelectorAll('.datasource-tab-content').forEach(content => {
-                content.classList.add('hidden');
-            });
-            document.getElementById('datasource-tab-' + tab).classList.remove('hidden');
-            
-            loadDatasources(tab);
-        }
-        
-        async function loadDatasources(usageType) {
-            const tbody = document.getElementById('backtest-datasources');
-            if (!tbody) return;
-            
-            try {
-                let datasources = [];
-                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-                    const { invoke } = await import('@tauri-apps/api/core');
-                    datasources = await invoke('get_datasource_list', { usageType });
-                } else {
-                    datasources = getMockDatasources();
-                }
-                
-                renderDatasources(datasources);
-            } catch (error) {
-                console.error('Failed to load datasources:', error);
-                renderDatasources(getMockDatasources());
-            }
-        }
-        
-        function getMockDatasources() {
-            return [
-                {
-                    id: '11111111-1111-1111-1111-111111111111',
-                    name: 'AkShare',
-                    description: '开源财经数据接口库',
-                    source_type: 'Builtin',
-                    usage_type: 'Backtest',
-                    status: 'Unknown',
-                    last_test_at: null,
-                    last_error: null,
-                    created_at: '2024-01-01T00:00:00Z'
-                },
-                {
-                    id: '22222222-2222-2222-2222-222222222222',
-                    name: 'Baostock',
-                    description: '证券宝股票数据接口',
-                    source_type: 'Builtin',
-                    usage_type: 'Backtest',
-                    status: 'Unknown',
-                    last_test_at: null,
-                    last_error: null,
-                    created_at: '2024-01-01T00:00:00Z'
-                },
-                {
-                    id: '33333333-3333-3333-3333-333333333333',
-                    name: 'Ashare-stockAnalysis',
-                    description: 'Ashare 股票数据分析库',
-                    source_type: 'Builtin',
-                    usage_type: 'Backtest',
-                    status: 'Unknown',
-                    last_test_at: null,
-                    last_error: null,
-                    created_at: '2024-01-01T00:00:00Z'
-                }
-            ];
-        }
-        
-        function getStatusBadge(status) {
-            const statusMap = {
-                'Connected': { class: 'badge-success', text: '已连接', color: '#10b981' },
-                'Disconnected': { class: 'badge-danger', text: '已断开', color: '#ef4444' },
-                'Error': { class: 'badge-danger', text: '错误', color: '#ef4444' },
-                'Unknown': { class: 'badge-secondary', text: '未知', color: '#64748b' }
-            };
-            const s = statusMap[status] || statusMap['Unknown'];
-            return `<span class="badge ${s.class}" title="${s.text}">
-                <span style="display: inline-block; width: 8px; height: 8px; background-color: ${s.color}; border-radius: 50%; margin-right: 6px;"></span>
-                ${s.text}
-            </span>`;
-        }
-        
-        function formatDate(dateStr) {
-            if (!dateStr) return '-';
-            try {
-                const date = new Date(dateStr);
-                return date.toLocaleString('zh-CN');
-            } catch {
-                return '-';
-            }
-        }
-        
-        function renderDatasources(datasources) {
-            const tbody = document.getElementById('backtest-datasources');
-            if (!tbody) return;
-            
-            if (datasources.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="text-center text-gray-400 py-8">
-                            暂无数据源
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-            
-            tbody.innerHTML = datasources.map(ds => `
-                <tr>
-                    <td>${getStatusBadge(ds.status)}</td>
-                    <td><strong>${ds.name}</strong></td>
-                    <td><span class="badge ${ds.source_type === 'Builtin' ? 'badge-secondary' : 'badge-success'}">${ds.source_type === 'Builtin' ? '内置' : '自定义'}</span></td>
-                    <td>${ds.description || '-'}</td>
-                    <td>${formatDate(ds.last_test_at)}</td>
-                    <td>
-                        <div class="flex gap-2">
-                            <button class="btn btn-sm btn-secondary" onclick="testDatasource('${ds.id}')">测试</button>
-                            <button class="btn btn-sm btn-secondary" onclick="editDatasource('${ds.id}')">编辑</button>
-                            ${ds.source_type !== 'Builtin' ? `<button class="btn btn-sm btn-danger" onclick="deleteDatasource('${ds.id}')">删除</button>` : ''}
-                        </div>
-                    </td>
-                </tr>
-            `).join('');
-        }
-        
-        const defaultScripts = {
-            'AkShare': `try:
-    import akshare as ak
-    df = ak.stock_zh_a_spot_em()
-    if len(df) > 0:
-        print('SUCCESS')
-    else:
-        print('FAILED: No data returned')
-except ImportError as e:
-    print(f'FAILED: AkShare not installed - {str(e)}')
-except Exception as e:
-    print(f'FAILED: {str(e)}')`,
-            'Baostock': `try:
-    import baostock as bs
-    lg = bs.login()
-    if lg.error_code == '0':
-        rs = bs.query_history_k_data_plus("sh.000001", "date,code,open", start_date='2024-01-01', end_date='2024-01-31', frequency="d", adjustflag="3")
-        if rs.error_code == '0':
-            print('SUCCESS')
-        else:
-            print(f'FAILED: {rs.error_msg}')
-        bs.logout()
-    else:
-        print(f'FAILED: Login failed - {lg.error_msg}')
-except ImportError as e:
-    print(f'FAILED: Baostock not installed - {str(e)}')
-except Exception as e:
-    print(f'FAILED: {str(e)}')`,
-            'Ashare-stockAnalysis': `try:
-    import tushare as ts
-    df = ts.get_realtime_quotes('000001')
-    if len(df) > 0:
-        print('SUCCESS')
-    else:
-        print('FAILED: No data returned')
-except ImportError as e:
-    try:
-        import akshare as ak
-        df = ak.stock_zh_a_spot_em()
-        if len(df) > 0:
-            print('SUCCESS')
-        else:
-            print('FAILED: No data returned')
-    except ImportError:
-        print(f'FAILED: No data library installed - {str(e)}')
-except Exception as e:
-    print(f'FAILED: {str(e)}')`
-        };
-        
-        function setupDatasourceNameListener() {
-            const nameSelect = document.getElementById('datasource-name');
-            const customGroup = document.getElementById('custom-name-group');
-            const customName = document.getElementById('datasource-custom-name');
-            const scriptTextarea = document.getElementById('datasource-script');
-            
-            if (!nameSelect) return;
-            
-            nameSelect.addEventListener('change', function() {
-                const value = this.value;
-                
-                if (value === 'custom') {
-                    customGroup.style.display = 'block';
-                    if (scriptTextarea && scriptTextarea.value === '') {
-                        scriptTextarea.value = `# 自定义数据源连接测试脚本
-# 请在此编写连接测试代码
-# 成功时输出 'SUCCESS'
-# 失败时输出 'FAILED: 错误信息'
-
-try:
-    # TODO: 在此添加你的连接测试代码
-    # 例如:
-    # import your_library
-    # result = your_library.connect()
-    # if result:
-    #     print('SUCCESS')
-    # else:
-    #     print('FAILED: Connection failed')
-    
-    # 示例: 简单的测试
-    print('SUCCESS')
-except Exception as e:
-    print(f'FAILED: {str(e)}')`;
-                    }
-                } else {
-                    customGroup.style.display = 'none';
-                    if (value && defaultScripts[value]) {
-                        scriptTextarea.value = defaultScripts[value];
-                    }
-                }
-            });
-        }
-        
-        function generateScript() {
-            const nameSelect = document.getElementById('datasource-name');
-            const scriptTextarea = document.getElementById('datasource-script');
-            const customName = document.getElementById('datasource-custom-name');
-            const customGroup = document.getElementById('custom-name-group');
-            
-            let name = nameSelect.value;
-            if (name === 'custom' && customName) {
-                name = customName.value || 'Custom';
-            }
-            
-            if (name && defaultScripts[name]) {
-                scriptTextarea.value = defaultScripts[name];
-            } else {
-                scriptTextarea.value = `# ${name || 'Custom'} 数据源连接测试脚本
-try:
-    # TODO: 添加连接测试代码
-    print('SUCCESS')
-except Exception as e:
-    print(f'FAILED: {str(e)}')`;
-            }
-        }
-        
-        function uploadScript() {
-            const fileInput = document.getElementById('script-upload');
-            const scriptTextarea = document.getElementById('datasource-script');
-            
-            if (!fileInput || !scriptTextarea) return;
-            
-            fileInput.onchange = function(e) {
-                const file = e.target.files[0];
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(event) {
-                        scriptTextarea.value = event.target.result;
-                    };
-                    reader.readAsText(file);
-                }
-            };
-            
-            fileInput.click();
-        }
-        
-        async function editDatasource(id) {
-            try {
-                let datasource = null;
-                
-                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-                    const { invoke } = await import('@tauri-apps/api/core');
-                    datasource = await invoke('get_datasource', { id });
-                } else {
-                    const mocks = getMockDatasources();
-                    datasource = mocks.find(d => d.id === id);
-                }
-                
-                if (!datasource) {
-                    alert('未找到数据源');
-                    return;
-                }
-                
-                document.getElementById('datasource-modal-title').textContent = '编辑数据源';
-                document.getElementById('datasource-edit-id').value = datasource.id;
-                document.getElementById('datasource-usage').value = datasource.usage_type === 'Backtest' ? 'backtest' : 'live';
-                
-                const nameSelect = document.getElementById('datasource-name');
-                const customGroup = document.getElementById('custom-name-group');
-                const customName = document.getElementById('datasource-custom-name');
-                
-                if (defaultScripts[datasource.name]) {
-                    nameSelect.value = datasource.name;
-                    customGroup.style.display = 'none';
-                } else {
-                    nameSelect.value = 'custom';
-                    customGroup.style.display = 'block';
-                    if (customName) customName.value = datasource.name;
-                }
-                
-                document.getElementById('datasource-description').value = datasource.description || '';
-                document.getElementById('datasource-config').value = datasource.config ? JSON.stringify(datasource.config, null, 2) : '{}';
-                document.getElementById('datasource-script').value = datasource.script || '';
-                
-                openModal('new-datasource');
-            } catch (error) {
-                console.error('Failed to load datasource:', error);
-                alert('加载数据源失败: ' + error);
-            }
-        }
-        
-        async function saveDatasource() {
-            const editId = document.getElementById('datasource-edit-id').value;
-            const usageSelect = document.getElementById('datasource-usage');
-            const nameSelect = document.getElementById('datasource-name');
-            const customName = document.getElementById('datasource-custom-name');
-            const description = document.getElementById('datasource-description').value;
-            const configText = document.getElementById('datasource-config').value;
-            const script = document.getElementById('datasource-script').value;
-            
-            let name = nameSelect.value;
-            if (name === 'custom' && customName) {
-                name = customName.value.trim();
-            }
-            
-            if (!name || name === '') {
-                alert('请输入数据源名称');
-                return;
-            }
-            
-            let config = {};
-            try {
-                if (configText.trim()) {
-                    config = JSON.parse(configText);
-                }
-            } catch (e) {
-                alert('配置参数 JSON 格式错误');
-                return;
-            }
-            
-            const request = {
-                id: editId ? editId : null,
-                name: name,
-                description: description,
-                usage_type: usageSelect.value === 'backtest' ? 'Backtest' : 'Live',
-                config: config,
-                script: script
-            };
-            
-            try {
-                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-                    const { invoke } = await import('@tauri-apps/api/core');
-                    await invoke('save_datasource', { request });
-                }
-                
-                closeModal('new-datasource');
-                loadDatasources(currentDatasourceTab);
-                alert(editId ? '数据源已更新' : '数据源已创建');
-            } catch (error) {
-                console.error('Failed to save datasource:', error);
-                alert('保存失败: ' + error);
-            }
-        }
-        
-        async function deleteDatasource(id) {
-            if (!confirm('确定要删除此数据源吗？')) {
-                return;
-            }
-            
-            try {
-                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-                    const { invoke } = await import('@tauri-apps/api/core');
-                    await invoke('delete_datasource', { id });
-                }
-                
-                loadDatasources(currentDatasourceTab);
-                alert('数据源已删除');
-            } catch (error) {
-                console.error('Failed to delete datasource:', error);
-                alert('删除失败: ' + error);
-            }
-        }
-        
-        async function testDatasource(id) {
-            try {
-                if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-                    const { invoke } = await import('@tauri-apps/api/core');
-                    const result = await invoke('test_datasource_connection', { id, script: null });
-                    
-                    if (result.success) {
-                        alert('连接测试成功！\n\n输出:\n' + result.output);
-                    } else {
-                        alert('连接测试失败: ' + result.message + '\n\n输出:\n' + result.output);
-                    }
-                } else {
-                    alert('连接测试（模拟）：\n由于未在 Tauri 环境中运行，无法实际执行 Python 脚本。\n\n请在 Tauri 应用中测试此功能。');
-                }
-                
-                loadDatasources(currentDatasourceTab);
-            } catch (error) {
-                console.error('Failed to test datasource:', error);
-                alert('测试失败: ' + error);
-            }
-        }
-        
-        async function testDatasourceConnection() {
-            const editId = document.getElementById('datasource-edit-id').value;
-            const script = document.getElementById('datasource-script').value;
-            
-            if (!script.trim()) {
-                alert('请先输入或生成 Python 脚本');
-                return;
-            }
-            
-            if (editId && typeof window.__TAURI_INTERNALS__ !== 'undefined') {
-                try {
-                    const { invoke } = await import('@tauri-apps/api/core');
-                    const result = await invoke('test_datasource_connection', { id: editId, script });
-                    
-                    if (result.success) {
-                        alert('连接测试成功！\n\n输出:\n' + result.output);
-                    } else {
-                        alert('连接测试失败: ' + result.message + '\n\n输出:\n' + result.output);
-                    }
-                } catch (error) {
-                    console.error('Failed to test connection:', error);
-                    alert('测试失败: ' + error);
-                }
-            } else {
-                alert('请先保存数据源后再测试连接，或在 Tauri 环境中运行。');
-            }
-        }
-        
-        function resetDatasourceModal() {
-            document.getElementById('datasource-modal-title').textContent = '新增数据源';
-            document.getElementById('datasource-edit-id').value = '';
-            document.getElementById('datasource-usage').value = 'backtest';
-            document.getElementById('datasource-name').value = '';
-            document.getElementById('custom-name-group').style.display = 'none';
-            document.getElementById('datasource-custom-name').value = '';
-            document.getElementById('datasource-description').value = '';
-            document.getElementById('datasource-config').value = '';
-            document.getElementById('datasource-script').value = '';
-        }
-        
-        const originalOpenModal = openModal;
-        openModal = function(modalId) {
-            if (modalId === 'new-datasource') {
-                resetDatasourceModal();
-            }
-            originalOpenModal(modalId);
-        };
-        
-        window.addEventListener('load', () => {
-            initCharts();
-            setupDatasourceNameListener();
-            
-            const datasourceLink = document.querySelector('[data-page="datasources"]');
-            if (datasourceLink) {
-                datasourceLink.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    navigateTo('datasources');
-                    setTimeout(() => {
-                        loadDatasources('backtest');
-                    }, 100);
-                });
-            }
-        });
-        
-        window.addEventListener('resize', () => {
-            initCharts();
-        });
-    </script>
-</body>
-</html>
