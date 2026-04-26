@@ -1,6 +1,13 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/arrow-data",
+    "crates/simd-engine",
+    "crates/actor-model",
+    "crates/shared-memory",
+    "crates/mvcc",
+    "crates/storage",
+    "crates/backtest-engine",
     "src-tauri",
 ]
 
@@ -22,6 +29,9 @@ memmap2 = "0.9.4"
 crossbeam = { version = "0.8.4", features = ["std"] }
 crossbeam-channel = "0.5.12"
 loom = "0.7.1"
+
+# SIMD
+packed_simd = { version = "0.3.8", package = "packed_simd_2" }
 
 # 共享内存
 shared_memory = "0.12.4"
@@ -57,7 +67,7 @@ thiserror = "1.0.58"
 anyhow = "1.0.82"
 log = "0.4.21"
 env_logger = "0.11.3"
-chrono = { version = "=0.4.37", features = ["serde"] }
+chrono = { version = "0.4.38", features = ["serde"] }
 uuid = { version = "1.8.0", features = ["v4", "serde"] }
 parking_lot = "0.12.1"
 dashmap = "5.5.3"

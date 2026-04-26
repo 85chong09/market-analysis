@@ -34,10 +34,10 @@ pub fn create_order_book_schema() -> Arc<Schema> {
     let fields = vec![
         Field::new("timestamp", DataType::Timestamp(TimeUnit::Nanosecond, None), false),
         Field::new("symbol", DataType::Utf8, false),
-        Field::new("bid_prices", DataType::List(Arc::new(Field::new("item", DataType::Float64, false))), false),
-        Field::new("bid_volumes", DataType::List(Arc::new(Field::new("item", DataType::UInt64, false))), false),
-        Field::new("ask_prices", DataType::List(Arc::new(Field::new("item", DataType::Float64, false))), false),
-        Field::new("ask_volumes", DataType::List(Arc::new(Field::new("item", DataType::UInt64, false))), false),
+        Field::new("bid_prices", DataType::List(Box::new(Field::new("item", DataType::Float64, false))), false),
+        Field::new("bid_volumes", DataType::List(Box::new(Field::new("item", DataType::UInt64, false))), false),
+        Field::new("ask_prices", DataType::List(Box::new(Field::new("item", DataType::Float64, false))), false),
+        Field::new("ask_volumes", DataType::List(Box::new(Field::new("item", DataType::UInt64, false))), false),
     ];
     
     Arc::new(Schema::new(fields))

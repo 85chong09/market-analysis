@@ -19,11 +19,19 @@ tauri-plugin-fs = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = "1.0.116"
 
+arrow-data = { path = "../crates/arrow-data" }
+simd-engine = { path = "../crates/simd-engine" }
+actor-model = { path = "../crates/actor-model" }
+shared-memory = { path = "../crates/shared-memory" }
+mvcc = { path = "../crates/mvcc" }
+storage = { path = "../crates/storage" }
+backtest-engine = { path = "../crates/backtest-engine" }
+
 tokio = { workspace = true, features = ["full"] }
+async-trait = { workspace = true }
 log = { workspace = true }
 env_logger = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["v4", "serde"] }
 dashmap = { workspace = true }
-rand = { workspace = true }
-dirs = "5.0"
+parking_lot = { workspace = true }

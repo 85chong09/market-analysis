@@ -1,6 +1,8 @@
 pub mod commands;
+pub mod state;
 
 pub use commands::*;
+pub use state::*;
 
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
@@ -9,13 +11,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use uuid::Uuid;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppState {
     pub data_dir: PathBuf,
     pub backtests: DashMap<Uuid, BacktestState>,
     pub strategies: DashMap<Uuid, StrategyInfo>,
     pub symbols: DashMap<String, SymbolInfo>,
-    pub event_counter: Arc<AtomicU64>,
+    pub event_counter: AtomicU64,
 }
 
 impl AppState {
@@ -29,7 +31,7 @@ impl AppState {
             backtests: DashMap::new(),
             strategies: DashMap::new(),
             symbols: DashMap::new(),
-            event_counter: Arc::new(AtomicU64::new(0)),
+            event_counter: AtomicU64::new(0),
         }
     }
     
