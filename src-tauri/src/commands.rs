@@ -2,6 +2,7 @@ use crate::*;
 use chrono::Utc;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Emitter, State, Window};
 use uuid::Uuid;
@@ -1162,5 +1163,426 @@ async fn execute_python_script(script: &str) -> ConnectionTestResult {
                 }
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadKlinesRequest {
+    pub datasource: String,
+    pub symbol: String,
+    pub interval: String,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub count: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadKlinesResult {
+    pub success: bool,
+    pub message: String,
+    pub symbol: Option<String>,
+    pub interval: Option<String>,
+    pub count: Option<usize>,
+    pub columns: Option<Vec<String>>,
+    pub data_sample: Option<Vec<serde_json::Value>>,
+    pub raw_output: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoredSymbolInfo {
+    pub symbol: String,
+    pub name: Option<String>,
+    pub instrument_type: String,
+    pub intervals: Vec<String>,
+    pub earliest_date: Option<String>,
+    pub latest_date: Option<String>,
+    pub total_records: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct KLineDataItem {
+    pub timestamp: String,
+    pub symbol: String,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    pub volume: u64,
+    pub turnover: Option<f64>,
+}
+
+#[tauri::command]
+pub async fn download_klines(
+    request: DownloadKlinesRequest,
+) -> Result<DownloadKlinesResult, String> {
+    let project_dir = std::env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    
+    let downloader_path = project_dir.join("data_downloader.py");
+    
+    if !downloader_path.exists() {
+        return Ok(DownloadKlinesResult {
+            success: false,
+            message: format!("数据下载脚本不存在: {:?}", downloader_path),
+            symbol: None,
+            interval: None,
+            count: None,
+            columns: None,
+            data_sample: None,
+            raw_output: None,
+        });
+    }
+    
+    let mut args = vec![
+        "download".to_string(),
+        request.datasource.clone(),
+        request.symbol.clone(),
+        request.interval.clone(),
+    ];
+    
+    if let Some(start) = &request.start_date {
+        args.push(start.clone());
+    } else {
+        args.push("".to_string());
+    }
+    
+    if let Some(end) = &request.end_date {
+        args.push(end.clone());
+    } else {
+        args.push("".to_string());
+    }
+    
+    if let Some(count) = request.count {
+        args.push(count.to_string());
+    }
+    
+    let output = tokio::process::Command::new("python")
+        .arg(&downloader_path)
+        .args(&args)
+        .output()
+        .await
+        .map_err(|e| format!("执行Python脚本失败: {}", e))?;
+    
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    
+    if !output.status.success() {
+        return Ok(DownloadKlinesResult {
+            success: false,
+            message: format!("下载失败: {}", if !stderr.is_empty() { stderr } else { stdout }),
+            symbol: None,
+            interval: None,
+            count: None,
+            columns: None,
+            data_sample: None,
+            raw_output: Some(stdout),
+        });
+    }
+    
+    match serde_json::from_str::<serde_json::Value>(&stdout) {
+        Ok(json) => {
+            let success = json.get("success").and_then(|v| v.as_bool()).unwrap_or(false);
+            let message = json.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            
+            if !success {
+                return Ok(DownloadKlinesResult {
+                    success: false,
+                    message,
+                    symbol: None,
+                    interval: None,
+                    count: None,
+                    columns: None,
+                    data_sample: None,
+                    raw_output: Some(stdout),
+                });
+            }
+            
+            let symbol = json.get("symbol").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let interval = json.get("interval").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let count = json.get("count").and_then(|v| v.as_u64()).map(|c| c as usize);
+            
+            let columns = json.get("columns")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect());
+            
+            let data_sample = if let Some(sample) = json.get("data_sample").and_then(|v| v.as_array()) {
+                Some(sample.clone())
+            } else if let Some(data) = json.get("data").and_then(|v| v.as_array()) {
+                Some(data.iter().take(10).cloned().collect())
+            } else {
+                None
+            };
+            
+            Ok(DownloadKlinesResult {
+                success: true,
+                message,
+                symbol,
+                interval,
+                count,
+                columns,
+                data_sample,
+                raw_output: Some(stdout),
+            })
+        }
+        Err(e) => {
+            Ok(DownloadKlinesResult {
+                success: false,
+                message: format!("解析JSON结果失败: {}\n输出: {}", e, stdout),
+                symbol: None,
+                interval: None,
+                count: None,
+                columns: None,
+                data_sample: None,
+                raw_output: Some(stdout),
+            })
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn download_and_store_klines(
+    state: State<'_, Arc<AppState>>,
+    request: DownloadKlinesRequest,
+) -> Result<DownloadKlinesResult, String> {
+    let download_result = download_klines(request.clone()).await?;
+    
+    if !download_result.success {
+        return Ok(download_result);
+    }
+    
+    let raw_output = download_result.raw_output.as_ref()
+        .ok_or_else(|| "缺少原始输出数据".to_string())?;
+    
+    let json: serde_json::Value = serde_json::from_str(raw_output)
+        .map_err(|e| format!("解析JSON失败: {}", e))?;
+    
+    let data = if let Some(data_arr) = json.get("data").and_then(|v| v.as_array()) {
+        data_arr.clone()
+    } else {
+        return Ok(DownloadKlinesResult {
+            success: false,
+            message: "JSON中缺少data字段".to_string(),
+            symbol: download_result.symbol,
+            interval: download_result.interval,
+            count: download_result.count,
+            columns: download_result.columns,
+            data_sample: download_result.data_sample,
+            raw_output: download_result.raw_output,
+        });
+    };
+    
+    let mut klines: Vec<arrow_data::KLine> = Vec::new();
+    let symbol = download_result.symbol.as_ref().unwrap_or(&request.symbol);
+    let interval = download_result.interval.as_ref().unwrap_or(&request.interval);
+    
+    for item in data {
+        let timestamp_str = item.get("timestamp")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        
+        let timestamp = parse_timestamp(timestamp_str);
+        
+        let open = item.get("open").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let high = item.get("high").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let low = item.get("low").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let close = item.get("close").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let volume = item.get("volume").and_then(|v| v.as_u64()).unwrap_or(0);
+        let turnover = item.get("turnover").and_then(|v| v.as_f64());
+        
+        let mut kline = arrow_data::KLine::new(
+            timestamp,
+            format!("{}_{}", symbol, interval),
+            open,
+            high,
+            low,
+            close,
+            volume,
+        );
+        
+        if let Some(t) = turnover {
+            kline = kline.with_turnover(t);
+        }
+        
+        klines.push(kline);
+    }
+    
+    if klines.is_empty() {
+        return Ok(DownloadKlinesResult {
+            success: false,
+            message: "没有数据可存储".to_string(),
+            symbol: download_result.symbol,
+            interval: download_result.interval,
+            count: download_result.count,
+            columns: download_result.columns,
+            data_sample: download_result.data_sample,
+            raw_output: download_result.raw_output,
+        });
+    }
+    
+    let storage_symbol = format!("{}_{}", symbol, interval);
+    
+    match state.storage.store_klines(&storage_symbol, &klines) {
+        Ok(_) => {
+            Ok(DownloadKlinesResult {
+                success: true,
+                message: format!("成功下载并存储 {} 条数据到 {}", klines.len(), storage_symbol),
+                symbol: download_result.symbol,
+                interval: download_result.interval,
+                count: Some(klines.len()),
+                columns: download_result.columns,
+                data_sample: download_result.data_sample,
+                raw_output: download_result.raw_output,
+            })
+        }
+        Err(e) => {
+            Ok(DownloadKlinesResult {
+                success: false,
+                message: format!("存储数据失败: {}", e),
+                symbol: download_result.symbol,
+                interval: download_result.interval,
+                count: download_result.count,
+                columns: download_result.columns,
+                data_sample: download_result.data_sample,
+                raw_output: download_result.raw_output,
+            })
+        }
+    }
+}
+
+fn parse_timestamp(ts: &str) -> chrono::DateTime<chrono::Utc> {
+    let ts = ts.trim();
+    
+    if ts.contains(' ') {
+        if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(ts, "%Y-%m-%d %H:%M:%S") {
+            return chrono::DateTime::from_naive_utc_and_offset(dt, chrono::Utc);
+        }
+        if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(ts, "%Y-%m-%d %H:%M") {
+            return chrono::DateTime::from_naive_utc_and_offset(dt, chrono::Utc);
+        }
+    }
+    
+    if let Ok(dt) = chrono::NaiveDate::parse_from_str(ts, "%Y-%m-%d") {
+        let time = chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap();
+        return chrono::DateTime::from_naive_utc_and_offset(chrono::NaiveDateTime::new(dt, time), chrono::Utc);
+    }
+    
+    if let Ok(ts_ns) = ts.parse::<i64>() {
+        if ts_ns > 1_000_000_000_000 {
+            if let Some(dt) = chrono::DateTime::from_timestamp_nanos(ts_ns).into() {
+                return dt;
+            }
+        } else if ts_ns > 1_000_000_000 {
+            if let Some(dt) = chrono::DateTime::from_timestamp_micros(ts_ns) {
+                return dt;
+            }
+        } else {
+            if let Some(dt) = chrono::DateTime::from_timestamp(ts_ns, 0) {
+                return dt;
+            }
+        }
+    }
+    
+    chrono::Utc::now()
+}
+
+#[tauri::command]
+pub fn get_stored_symbols(state: State<'_, Arc<AppState>>) -> Vec<StoredSymbolInfo> {
+    let mut symbols: Vec<StoredSymbolInfo> = Vec::new();
+    
+    let data_dir = state.data_dir.join("market_data");
+    
+    if let Ok(entries) = std::fs::read_dir(&data_dir) {
+        for entry in entries.flatten() {
+            if let Ok(file_type) = entry.file_type() {
+                if file_type.is_dir() {
+                    let symbol_dir = entry.path();
+                    let symbol_name = entry.file_name().to_string_lossy().to_string();
+                    
+                    let mut intervals = Vec::new();
+                    let mut total_records = 0;
+                    
+                    if let Ok(year_entries) = std::fs::read_dir(&symbol_dir) {
+                        for year_entry in year_entries.flatten() {
+                            if let Ok(ft) = year_entry.file_type() {
+                                if ft.is_dir() {
+                                    if let Ok(month_entries) = std::fs::read_dir(year_entry.path()) {
+                                        for month_entry in month_entries.flatten() {
+                                            if let Ok(mft) = month_entry.file_type() {
+                                                if mft.is_dir() {
+                                                    let arrow_file = month_entry.path().join("data.arrow");
+                                                    if arrow_file.exists() {
+                                                        if let Some((sym, interval)) = parse_symbol_interval(&symbol_name) {
+                                                            if !intervals.contains(&interval) {
+                                                                intervals.push(interval);
+                                                            }
+                                                        }
+                                                        total_records += estimate_record_count(&arrow_file);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    if !intervals.is_empty() {
+                        let (base_symbol, _) = parse_symbol_interval(&symbol_name).unwrap_or((symbol_name.clone(), "unknown".to_string()));
+                        
+                        let instrument_type = if base_symbol.starts_with('6') || base_symbol.len() == 6 && base_symbol.starts_with('5') {
+                            if base_symbol.starts_with('5') {
+                                "Fund".to_string()
+                            } else {
+                                "Stock".to_string()
+                            }
+                        } else if base_symbol.starts_with("sh") || base_symbol.starts_with("sz") {
+                            if base_symbol.contains("511") || base_symbol.contains("159") {
+                                "Fund".to_string()
+                            } else {
+                                "Stock".to_string()
+                            }
+                        } else {
+                            "Unknown".to_string()
+                        };
+                        
+                        symbols.push(StoredSymbolInfo {
+                            symbol: base_symbol,
+                            name: None,
+                            instrument_type,
+                            intervals: intervals.iter().map(|s| s.to_string()).collect(),
+                            earliest_date: None,
+                            latest_date: None,
+                            total_records,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    
+    symbols.sort_by(|a, b| a.symbol.cmp(&b.symbol));
+    symbols.dedup_by(|a, b| a.symbol == b.symbol);
+    
+    symbols
+}
+
+fn parse_symbol_interval(name: &str) -> Option<(String, String)> {
+    let parts: Vec<&str> = name.rsplitn(2, '_').collect();
+    if parts.len() == 2 {
+        let interval = parts[0].to_string();
+        let symbol = parts[1].to_string();
+        Some((symbol, interval))
+    } else {
+        None
+    }
+}
+
+fn estimate_record_count(path: &std::path::Path) -> usize {
+    if let Ok(metadata) = std::fs::metadata(path) {
+        let size = metadata.len();
+        (size / 100) as usize
+    } else {
+        0
     }
 }

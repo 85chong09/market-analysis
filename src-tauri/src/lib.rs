@@ -2,6 +2,7 @@ pub mod commands;
 
 pub use commands::*;
 
+use arrow_data::StorageEngine;
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -12,6 +13,8 @@ use uuid::Uuid;
 #[derive(Debug, Serialize)]
 pub struct AppState {
     pub data_dir: PathBuf,
+    #[serde(skip)]
+    pub storage: Arc<StorageEngine>,
     #[serde(skip)]
     pub backtests: DashMap<Uuid, BacktestState>,
     #[serde(skip)]
@@ -30,8 +33,12 @@ impl AppState {
             .unwrap_or_else(|| PathBuf::from("."))
             .join("market-analysis");
         
+        let storage_dir = data_dir.join("market_data");
+        let storage = Arc::new(StorageEngine::new(storage_dir).expect("Failed to create storage engine"));
+        
         let state = Arc::new(Self {
             data_dir: data_dir.clone(),
+            storage: Arc::clone(&storage),
             backtests: DashMap::new(),
             strategies: DashMap::new(),
             symbols: DashMap::new(),

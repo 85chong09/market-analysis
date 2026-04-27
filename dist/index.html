@@ -1158,23 +1158,34 @@
                     <p>管理和查看行情数据</p>
                 </div>
                 <div class="flex gap-2">
-                    <button class="btn btn-secondary" onclick="generateData()">生成模拟数据</button>
-                    <button class="btn btn-primary" onclick="importData()">导入数据</button>
+                    <button class="btn btn-secondary" onclick="refreshDataList()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                            <path d="M23 4v6h-6"></path>
+                            <path d="M1 20v-6h6"></path>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        刷新
+                    </button>
+                    <button class="btn btn-primary" onclick="openModal('download-data')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        下载数据
+                    </button>
                 </div>
             </div>
             
             <div class="card">
                 <div class="card-header">
-                    <span class="card-title">可用数据</span>
+                    <span class="card-title">已下载数据</span>
                     <div class="flex gap-2">
-                        <input type="text" class="form-input" placeholder="搜索..." style="width: 200px;">
-                        <select class="form-select" style="width: 150px;">
-                            <option>全部类型</option>
-                            <option>股票</option>
-                            <option>ETF</option>
-                            <option>期货</option>
-                            <option>外汇</option>
-                            <option>加密货币</option>
+                        <input type="text" id="data-search" class="form-input" placeholder="搜索标的代码..." style="width: 200px;" oninput="filterDataList()">
+                        <select id="data-type-filter" class="form-select" style="width: 150px;" onchange="filterDataList()">
+                            <option value="all">全部类型</option>
+                            <option value="Stock">股票</option>
+                            <option value="Fund">基金/ETF</option>
                         </select>
                     </div>
                 </div>
@@ -1182,49 +1193,22 @@
                     <thead>
                         <tr>
                             <th>代码</th>
-                            <th>名称</th>
-                            <th>市场</th>
                             <th>类型</th>
-                            <th>数据起始</th>
-                            <th>数据结束</th>
+                            <th>可用周期</th>
+                            <th>数据量</th>
                             <th>操作</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="data-list-body">
                         <tr>
-                            <td><strong>AAPL</strong></td>
-                            <td>Apple Inc.</td>
-                            <td>NASDAQ</td>
-                            <td><span class="badge badge-secondary">股票</span></td>
-                            <td>2000-01-01</td>
-                            <td>2024-01-15</td>
-                            <td>
-                                <button class="btn btn-sm btn-secondary">查看</button>
-                                <button class="btn btn-sm btn-secondary">导出</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td><strong>MSFT</strong></td>
-                            <td>Microsoft Corporation</td>
-                            <td>NASDAQ</td>
-                            <td><span class="badge badge-secondary">股票</span></td>
-                            <td>2000-01-01</td>
-                            <td>2024-01-15</td>
-                            <td>
-                                <button class="btn btn-sm btn-secondary">查看</button>
-                                <button class="btn btn-sm btn-secondary">导出</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td><strong>GOOGL</strong></td>
-                            <td>Alphabet Inc.</td>
-                            <td>NASDAQ</td>
-                            <td><span class="badge badge-secondary">股票</span></td>
-                            <td>2004-08-19</td>
-                            <td>2024-01-15</td>
-                            <td>
-                                <button class="btn btn-sm btn-secondary">查看</button>
-                                <button class="btn btn-sm btn-secondary">导出</button>
+                            <td colspan="5" class="text-center text-sm" style="color: var(--text-secondary);">
+                                <div class="empty-state" style="padding: 40px;">
+                                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity: 0.5; margin-bottom: 12px;">
+                                        <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                                    </svg>
+                                    <p>暂无数据</p>
+                                    <p class="text-xs" style="margin-top: 4px;">点击"下载数据"按钮开始下载</p>
+                                </div>
                             </td>
                         </tr>
                     </tbody>
@@ -2483,6 +2467,107 @@
         </div>
     </div>
     
+    <div id="modal-download-data" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>下载K线数据</h3>
+                <button class="modal-close" onclick="closeModal('download-data')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">数据源</label>
+                    <select class="form-select" id="download-datasource">
+                        <option value="baostock">Baostock (推荐，稳定可用)</option>
+                        <option value="akshare">AkShare</option>
+                        <option value="ashare">Ashare (新浪数据源)</option>
+                    </select>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">标的代码</label>
+                        <input type="text" class="form-input" id="download-symbol" placeholder="例如: 300059 或 511380" value="300059">
+                        <p class="text-xs" style="color: var(--text-secondary); margin-top: 4px;">
+                            股票: 6位代码 (如300059)，基金: 6位代码 (如511380)
+                        </p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">快捷选择</label>
+                        <div class="flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="setSymbol('300059')">东方财富</button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="setSymbol('511380')">国债ETF</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">K线周期</label>
+                    <div class="grid grid-cols-6 gap-2">
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-1min" checked>
+                            <span class="text-sm">1分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-5min" checked>
+                            <span class="text-sm">5分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-15min" checked>
+                            <span class="text-sm">15分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-30min" checked>
+                            <span class="text-sm">30分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-1h" checked>
+                            <span class="text-sm">1小时</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-1d" checked>
+                            <span class="text-sm">日线</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">开始日期 (可选)</label>
+                        <input type="date" class="form-input" id="download-start-date">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">结束日期 (可选)</label>
+                        <input type="date" class="form-input" id="download-end-date">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">下载进度</label>
+                    <div id="download-progress-container" class="hidden">
+                        <div class="progress-bar" style="margin-bottom: 8px;">
+                            <div class="progress-bar-fill" id="download-progress-bar" style="width: 0%;"></div>
+                        </div>
+                        <p class="text-sm" id="download-status" style="color: var(--text-secondary);">准备中...</p>
+                    </div>
+                    <div id="download-result" class="hidden">
+                        <div class="p-4" style="background-color: var(--bg-dark); border-radius: 8px;">
+                            <p id="download-result-text" class="text-sm"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('download-data')" id="download-cancel-btn">取消</button>
+                <button class="btn btn-primary" onclick="startDownload()" id="download-start-btn">开始下载</button>
+            </div>
+        </div>
+    </div>
+    
     <script>
         let currentDatasourceTab = 'backtest';
         let currentDetailTab = 'overview';
@@ -2560,6 +2645,207 @@
         
         function importData() {
             showToast('选择要导入的数据文件', 'info');
+        }
+        
+        let storedSymbolsData = [];
+        
+        function setSymbol(symbol) {
+            document.getElementById('download-symbol').value = symbol;
+        }
+        
+        async function refreshDataList() {
+            try {
+                const symbols = await invokeBackend('get_stored_symbols', {});
+                storedSymbolsData = symbols || [];
+                renderDataList();
+            } catch (error) {
+                console.error('Failed to refresh data list:', error);
+                storedSymbolsData = [];
+                renderDataList();
+            }
+        }
+        
+        function filterDataList() {
+            renderDataList();
+        }
+        
+        function renderDataList() {
+            const tbody = document.getElementById('data-list-body');
+            if (!tbody) return;
+            
+            const searchText = document.getElementById('data-search')?.value?.toLowerCase() || '';
+            const typeFilter = document.getElementById('data-type-filter')?.value || 'all';
+            
+            let filteredData = storedSymbolsData || [];
+            
+            if (searchText) {
+                filteredData = filteredData.filter(s => 
+                    s.symbol.toLowerCase().includes(searchText)
+                );
+            }
+            
+            if (typeFilter !== 'all') {
+                filteredData = filteredData.filter(s => 
+                    s.instrument_type === typeFilter
+                );
+            }
+            
+            if (filteredData.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-sm" style="color: var(--text-secondary);">
+                            <div class="empty-state" style="padding: 40px;">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity: 0.5; margin-bottom: 12px;">
+                                    <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                                </svg>
+                                <p>${storedSymbolsData.length === 0 ? '暂无数据' : '未找到匹配的数据'}</p>
+                                <p class="text-xs" style="margin-top: 4px;">点击"下载数据"按钮开始下载</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = filteredData.map(symbol => `
+                <tr>
+                    <td><strong>${symbol.symbol}</strong></td>
+                    <td>
+                        <span class="badge ${symbol.instrument_type === 'Fund' ? 'badge-primary' : 'badge-secondary'}">
+                            ${symbol.instrument_type === 'Fund' ? '基金/ETF' : '股票'}
+                        </span>
+                    </td>
+                    <td>
+                        ${(symbol.intervals || []).map(interval => `
+                            <span class="badge badge-secondary" style="margin-right: 4px; margin-bottom: 2px; display: inline-block;">
+                                ${interval}
+                            </span>
+                        `).join('')}
+                    </td>
+                    <td>${formatNumber(symbol.total_records || 0)} 条</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick="viewSymbolData('${symbol.symbol}')">查看</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toString();
+        }
+        
+        function viewSymbolData(symbol) {
+            showToast('查看数据功能开发中', 'info');
+        }
+        
+        let isDownloading = false;
+        
+        async function startDownload() {
+            if (isDownloading) return;
+            
+            const datasource = document.getElementById('download-datasource').value;
+            const symbol = document.getElementById('download-symbol').value.trim();
+            
+            if (!symbol) {
+                showToast('请输入标的代码', 'error');
+                return;
+            }
+            
+            const intervals = [];
+            if (document.getElementById('interval-1min').checked) intervals.push('1min');
+            if (document.getElementById('interval-5min').checked) intervals.push('5min');
+            if (document.getElementById('interval-15min').checked) intervals.push('15min');
+            if (document.getElementById('interval-30min').checked) intervals.push('30min');
+            if (document.getElementById('interval-1h').checked) intervals.push('1h');
+            if (document.getElementById('interval-1d').checked) intervals.push('1d');
+            
+            if (intervals.length === 0) {
+                showToast('请至少选择一个K线周期', 'error');
+                return;
+            }
+            
+            const startDate = document.getElementById('download-start-date').value || null;
+            const endDate = document.getElementById('download-end-date').value || null;
+            
+            isDownloading = true;
+            
+            document.getElementById('download-start-btn').disabled = true;
+            document.getElementById('download-cancel-btn').disabled = true;
+            document.getElementById('download-progress-container').classList.remove('hidden');
+            document.getElementById('download-result').classList.add('hidden');
+            
+            const progressBar = document.getElementById('download-progress-bar');
+            const statusText = document.getElementById('download-status');
+            const resultText = document.getElementById('download-result-text');
+            
+            let results = [];
+            let successCount = 0;
+            let failCount = 0;
+            
+            for (let i = 0; i < intervals.length; i++) {
+                const interval = intervals[i];
+                const progress = ((i) / intervals.length) * 100;
+                progressBar.style.width = progress + '%';
+                statusText.textContent = `正在下载 ${symbol} 的 ${interval} 数据... (${i + 1}/${intervals.length})`;
+                
+                try {
+                    const request = {
+                        datasource: datasource,
+                        symbol: symbol,
+                        interval: interval,
+                        start_date: startDate,
+                        end_date: endDate
+                    };
+                    
+                    const result = await invokeBackend('download_and_store_klines', { request });
+                    
+                    if (result && result.success) {
+                        successCount++;
+                        results.push(`${interval}: 成功，${result.count || 0} 条数据`);
+                    } else {
+                        failCount++;
+                        results.push(`${interval}: 失败 - ${result?.message || '未知错误'}`);
+                    }
+                    
+                } catch (error) {
+                    failCount++;
+                    results.push(`${interval}: 异常 - ${error.message}`);
+                }
+                
+                await sleep(500);
+            }
+            
+            progressBar.style.width = '100%';
+            statusText.textContent = `下载完成: ${successCount} 成功, ${failCount} 失败`;
+            
+            document.getElementById('download-result').classList.remove('hidden');
+            resultText.innerHTML = results.map(r => {
+                if (r.includes('成功')) {
+                    return `<div style="color: var(--success); margin-bottom: 4px;">✓ ${r}</div>`;
+                } else {
+                    return `<div style="color: var(--danger); margin-bottom: 4px;">✗ ${r}</div>`;
+                }
+            }).join('');
+            
+            document.getElementById('download-start-btn').disabled = false;
+            document.getElementById('download-cancel-btn').disabled = false;
+            isDownloading = false;
+            
+            if (successCount > 0) {
+                showToast(`下载完成: ${successCount} 个周期成功`, 'success');
+                refreshDataList();
+            } else {
+                showToast('下载全部失败，请检查网络和数据源', 'error');
+            }
+        }
+        
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
         }
         
         async function invokeBackend(command, params) {
