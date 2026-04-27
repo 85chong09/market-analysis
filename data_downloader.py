@@ -3,6 +3,8 @@ import json
 import pandas as pd
 from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
+from contextlib import redirect_stdout, redirect_stderr
+import os
 
 INTERVAL_MAP = {
     '1min': {'akshare': '1', 'baostock': '1', 'ashare': '1m'},
@@ -12,6 +14,14 @@ INTERVAL_MAP = {
     '1h': {'akshare': '60', 'baostock': '60', 'ashare': '60m'},
     '1d': {'akshare': 'daily', 'baostock': 'd', 'ashare': '1d'},
 }
+
+def suppress_baostock_output(func):
+    def wrapper(*args, **kwargs):
+        with open(os.devnull, 'w') as devnull:
+            with redirect_stdout(devnull):
+                with redirect_stderr(devnull):
+                    return func(*args, **kwargs)
+    return wrapper
 
 class DataDownloader:
     def __init__(self, datasource: str = 'akshare'):
@@ -61,6 +71,26 @@ class DataDownloader:
             return symbol.lower()
         return symbol
     
+    def _bs_login(self):
+        import baostock as bs
+        with open(os.devnull, 'w') as devnull:
+            with redirect_stdout(devnull):
+                with redirect_stderr(devnull):
+                    lg = bs.login()
+                    if lg.error_code == '0':
+                        self.bs_logged_in = True
+                        return True
+                    return False
+    
+    def _bs_logout(self):
+        if self.bs_logged_in:
+            import baostock as bs
+            with open(os.devnull, 'w') as devnull:
+                with redirect_stdout(devnull):
+                    with redirect_stderr(devnull):
+                        bs.logout()
+            self.bs_logged_in = False
+    
     def test_connection(self) -> Dict[str, Any]:
         try:
             if self.datasource == 'akshare':
@@ -77,27 +107,29 @@ class DataDownloader:
             
             elif self.datasource == 'baostock':
                 import baostock as bs
-                lg = bs.login()
-                if lg.error_code == '0':
-                    rs = bs.query_history_k_data_plus(
-                        "sh.000001",
-                        "date,code,open,high,low,close,volume",
-                        start_date=(datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d'),
-                        end_date=datetime.now().strftime('%Y-%m-%d'),
-                        frequency="d",
-                        adjustflag="3"
-                    )
-                    data_list = []
-                    while (rs.error_code == '0') & rs.next():
-                        data_list.append(rs.get_row_data())
-                    bs.logout()
-                    return {
-                        'success': True,
-                        'message': f'Baostock 连接成功，获取到 {len(data_list)} 条上证指数数据',
-                        'count': len(data_list)
-                    }
-                else:
-                    return {'success': False, 'message': f'Baostock 登录失败: {lg.error_msg}'}
+                
+                if not self._bs_login():
+                    return {'success': False, 'message': 'Baostock 登录失败'}
+                
+                rs = bs.query_history_k_data_plus(
+                    "sh.000001",
+                    "date,code,open,high,low,close,volume",
+                    start_date=(datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d'),
+                    end_date=datetime.now().strftime('%Y-%m-%d'),
+                    frequency="d",
+                    adjustflag="3"
+                )
+                data_list = []
+                while (rs.error_code == '0') & rs.next():
+                    data_list.append(rs.get_row_data())
+                
+                self._bs_logout()
+                
+                return {
+                    'success': True,
+                    'message': f'Baostock 连接成功，获取到 {len(data_list)} 条上证指数数据',
+                    'count': len(data_list)
+                }
             
             elif self.datasource == 'ashare':
                 import requests
@@ -120,6 +152,8 @@ class DataDownloader:
         except Exception as e:
             import traceback
             return {'success': False, 'message': f'{self.datasource} 测试失败: {str(e)}', 'traceback': traceback.format_exc()}
+        finally:
+            self._bs_logout()
     
     def download_klines(
         self,
@@ -154,6 +188,8 @@ class DataDownloader:
         except Exception as e:
             import traceback
             return {'success': False, 'message': f'下载数据失败: {str(e)}', 'traceback': traceback.format_exc()}
+        finally:
+            self._bs_logout()
     
     def _download_akshare(
         self,
@@ -221,11 +257,8 @@ class DataDownloader:
         bs_interval = INTERVAL_MAP.get(interval, {}).get('baostock', 'd')
         
         try:
-            if not self.bs_logged_in:
-                lg = bs.login()
-                if lg.error_code != '0':
-                    return {'success': False, 'message': f'Baostock 登录失败: {lg.error_msg}'}
-                self.bs_logged_in = True
+            if not self._bs_login():
+                return {'success': False, 'message': 'Baostock 登录失败'}
             
             if bs_interval in ['d', 'w', 'm']:
                 fields = "date,code,open,high,low,close,volume,amount,adjustflag"
@@ -284,7 +317,7 @@ class DataDownloader:
             if code.startswith('sh') or code.startswith('sz'):
                 pass
             elif len(code) == 6:
-                code = f'sh{code}' if code.startswith('6') else f'sz{code}'
+                code = f'sh{code}' if code.startswith('6') or code.startswith('5') else f'sz{code}'
             
             if interval == '1d':
                 scale_map = {'1d': 240, '1m': 1, '5m': 5, '15m': 15, '30m': 30, '60m': 60}
@@ -434,14 +467,6 @@ class DataDownloader:
             'columns': ['timestamp', 'symbol', 'open', 'high', 'low', 'close', 'volume'],
             'data': result_data
         }
-    
-    def __del__(self):
-        try:
-            if self.bs_logged_in:
-                import baostock as bs
-                bs.logout()
-        except:
-            pass
 
 
 def main():

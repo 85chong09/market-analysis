@@ -1,282 +1,217 @@
 import sys
-import os
 import json
 import subprocess
+import os
 from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-DOWNLOADER_PATH = os.path.join(PROJECT_DIR, "data_downloader.py")
+DOWNLOADER_SCRIPT = os.path.join(PROJECT_DIR, "data_downloader.py")
 
 SYMBOLS = [
-    {"code": "511380", "name": "国债ETF", "type": "Fund"},
-    {"code": "300059", "name": "东方财富", "type": "Stock"},
+    ("511380", "国债ETF", "sh"),
+    ("300059", "东方财富", "sz"),
 ]
 
 INTERVALS = [
-    ("1min", "1分钟"),
-    ("5min", "5分钟"),
-    ("15min", "15分钟"),
-    ("30min", "30分钟"),
-    ("1h", "1小时"),
-    ("1d", "日线"),
+    "1min",
+    "5min",
+    "15min",
+    "30min",
+    "1h",
+    "1d",
 ]
 
-DATASOURCES = ["baostock", "akshare", "ashare"]
+DATASOURCE_PRIORITY = [
+    "baostock",
+    "akshare",
+    "ashare",
+]
 
-def run_downloader(
-    datasource: str,
-    symbol: str,
-    interval: str,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-) -> Dict[str, Any]:
+def run_download(datasource, symbol, interval, start_date, end_date):
     args = [
         sys.executable,
-        DOWNLOADER_PATH,
+        DOWNLOADER_SCRIPT,
         "download",
         datasource,
         symbol,
         interval,
+        start_date if start_date else "",
+        end_date if end_date else "",
+        "10000",
     ]
     
-    if start_date:
-        args.append(start_date)
-    else:
-        args.append("")
+    print(f"  执行: {' '.join(args[:6])}...")
     
-    if end_date:
-        args.append(end_date)
-    else:
-        args.append("")
+    result = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        errors='ignore'
+    )
+    
+    stdout = result.stdout
+    stderr = result.stderr
+    
+    if result.returncode != 0:
+        return {
+            "success": False,
+            "message": f"进程返回非零代码: {result.returncode}",
+            "stdout": stdout,
+            "stderr": stderr
+        }
     
     try:
-        result = subprocess.run(
-            args,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            cwd=PROJECT_DIR,
-        )
-        
-        stdout = result.stdout.strip()
-        stderr = result.stderr.strip()
-        
-        if result.returncode != 0:
-            return {
-                "success": False,
-                "message": f"执行失败: {stderr or stdout}",
-                "raw_output": stdout,
-            }
-        
-        if not stdout:
+        output = stdout.strip()
+        if not output:
             return {
                 "success": False,
                 "message": "无输出",
-                "raw_output": "",
+                "stdout": stdout,
+                "stderr": stderr
             }
         
-        try:
-            return json.loads(stdout)
-        except json.JSONDecodeError:
-            return {
-                "success": False,
-                "message": f"JSON解析失败: {stdout[:200]}",
-                "raw_output": stdout,
-            }
-            
-    except subprocess.TimeoutExpired:
-        return {
-            "success": False,
-            "message": "执行超时",
-            "raw_output": "",
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "message": f"执行异常: {str(e)}",
-            "raw_output": "",
-        }
-
-def test_datasource_availability():
-    print("=" * 70)
-    print("测试数据源可用性")
-    print("=" * 70)
-    
-    available = []
-    for ds in DATASOURCES:
-        print(f"\n测试 {ds}...")
-        result = subprocess.run(
-            [sys.executable, DOWNLOADER_PATH, "test", ds],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            cwd=PROJECT_DIR,
-        )
+        last_line = output.split('\n')[-1] if '\n' in output else output
         
-        try:
-            data = json.loads(result.stdout.strip())
-            if data.get("success"):
-                print(f"  ✓ {ds} 可用: {data.get('message')}")
-                available.append(ds)
-            else:
-                print(f"  ✗ {ds} 不可用: {data.get('message')}")
-        except:
-            print(f"  ✗ {ds} 测试失败")
-    
-    return available
-
-def download_with_fallback(
-    symbol: str,
-    symbol_name: str,
-    interval: str,
-    interval_name: str,
-    datasources: List[str],
-) -> Dict[str, Any]:
-    for ds in datasources:
-        print(f"    尝试使用 {ds}...")
-        result = run_downloader(ds, symbol, interval)
-        
-        if result.get("success"):
-            count = result.get("count", 0)
-            print(f"    ✓ 成功下载 {count} 条 {interval_name} 数据")
+        if last_line.strip().startswith('{'):
+            data = json.loads(last_line)
             return {
-                "success": True,
-                "datasource": ds,
-                "count": count,
-                "symbol": result.get("symbol"),
-                "interval": result.get("interval"),
-                "data": result.get("data", []),
-                "message": result.get("message"),
+                "success": data.get("success", False),
+                "message": data.get("message", ""),
+                "count": data.get("count", 0),
+                "data": data,
+                "stdout": stdout,
+                "stderr": stderr
             }
         else:
-            msg = result.get("message", "未知错误")
-            if "请求数据类型不正确" in msg or "未获取到" in msg:
-                print(f"    - {ds} 不支持此周期: {msg}")
-            else:
-                print(f"    - {ds} 下载失败: {msg}")
+            return {
+                "success": False,
+                "message": "输出不是JSON",
+                "stdout": stdout,
+                "stderr": stderr
+            }
+            
+    except json.JSONDecodeError as e:
+        return {
+            "success": False,
+            "message": f"JSON解析失败: {e}",
+            "stdout": stdout,
+            "stderr": stderr
+        }
+
+def download_with_fallback(symbol, interval, start_date, end_date):
+    for datasource in DATASOURCE_PRIORITY:
+        result = run_download(datasource, symbol, interval, start_date, end_date)
+        
+        if result.get("success"):
+            result["datasource_used"] = datasource
+            return result
+        
+        error_msg = result.get("message", "")
+        
+        if "未获取到" in error_msg or "无数据" in error_msg:
+            print(f"    {datasource} 无数据，尝试下一个数据源...")
+            continue
+        
+        if "请求数据类型不正确" in error_msg:
+            print(f"    {datasource} 不支持 {interval}，尝试下一个数据源...")
+            continue
+        
+        if "Connection" in error_msg or "RemoteDisconnected" in error_msg:
+            print(f"    {datasource} 连接失败，尝试下一个数据源...")
+            continue
+        
+        print(f"    {datasource} 失败: {error_msg}")
     
     return {
         "success": False,
-        "message": "所有数据源都无法下载此周期数据",
+        "message": f"所有数据源都无法获取 {symbol} 的 {interval} 数据",
+        "datasource_used": None
     }
-
-def save_data_to_file(
-    symbol: str,
-    symbol_name: str,
-    interval: str,
-    data: List[Dict],
-    datasource: str,
-):
-    if not data:
-        return
-    
-    data_dir = os.path.join(PROJECT_DIR, "downloaded_data")
-    os.makedirs(data_dir, exist_ok=True)
-    
-    filename = f"{symbol}_{interval}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-    filepath = os.path.join(data_dir, filename)
-    
-    output = {
-        "symbol": symbol,
-        "symbol_name": symbol_name,
-        "interval": interval,
-        "datasource": datasource,
-        "download_time": datetime.now().isoformat(),
-        "count": len(data),
-        "data": data,
-    }
-    
-    with open(filepath, "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
-    
-    print(f"    数据已保存到: {filepath}")
 
 def main():
     print("=" * 70)
-    print("批量数据下载工具")
-    print(f"下载时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print("批量下载 K线数据")
+    print(f"项目目录: {PROJECT_DIR}")
+    print(f"执行时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 70)
     
-    available_datasources = test_datasource_availability()
+    end_date = datetime.now().strftime('%Y-%m-%d')
     
-    if not available_datasources:
-        print("\n❌ 没有可用的数据源，无法下载数据")
-        return
-    
-    print(f"\n可用数据源: {', '.join(available_datasources)}")
+    start_dates = {
+        '1min': (datetime.now() - timedelta(days=5)).strftime('%Y-%m-%d'),
+        '5min': (datetime.now() - timedelta(days=15)).strftime('%Y-%m-%d'),
+        '15min': (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d'),
+        '30min': (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d'),
+        '1h': (datetime.now() - timedelta(days=60)).strftime('%Y-%m-%d'),
+        '1d': (datetime.now() - timedelta(days=730)).strftime('%Y-%m-%d'),
+    }
     
     results = []
     
-    for symbol_info in SYMBOLS:
-        symbol = symbol_info["code"]
-        symbol_name = symbol_info["name"]
-        symbol_type = symbol_info["type"]
+    for symbol, name, market in SYMBOLS:
+        print(f"\n{'='*70}")
+        print(f"下载 {name} ({symbol})")
+        print(f"{'='*70}")
         
-        print("\n" + "=" * 70)
-        print(f"下载 {symbol_name} ({symbol}) - {symbol_type}")
-        print("=" * 70)
-        
-        symbol_results = {
-            "symbol": symbol,
-            "name": symbol_name,
-            "type": symbol_type,
-            "intervals": {},
-        }
-        
-        for interval, interval_name in INTERVALS:
-            print(f"\n  下载 {interval_name} 数据...")
+        for interval in INTERVALS:
+            start_date = start_dates.get(interval, (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d'))
             
-            result = download_with_fallback(
-                symbol,
-                symbol_name,
-                interval,
-                interval_name,
-                available_datasources,
-            )
+            print(f"\n  [下载] {interval} (时间范围: {start_date} ~ {end_date})")
             
-            symbol_results["intervals"][interval] = result
+            result = download_with_fallback(symbol, interval, start_date, end_date)
             
-            if result["success"]:
-                save_data_to_file(
-                    symbol,
-                    symbol_name,
-                    interval,
-                    result.get("data", []),
-                    result.get("datasource", "unknown"),
-                )
-        
-        results.append(symbol_results)
+            result_info = {
+                "symbol": symbol,
+                "name": name,
+                "interval": interval,
+                "success": result.get("success", False),
+                "count": result.get("count", 0),
+                "datasource": result.get("datasource_used"),
+                "message": result.get("message", ""),
+            }
+            results.append(result_info)
+            
+            if result.get("success"):
+                count = result.get("count", 0)
+                ds = result.get("datasource_used", "unknown")
+                print(f"  [成功] 获取到 {count} 条数据 (数据源: {ds})")
+            else:
+                msg = result.get("message", "未知错误")
+                print(f"  [失败] {msg}")
     
     print("\n" + "=" * 70)
     print("下载结果汇总")
     print("=" * 70)
     
-    total_success = 0
-    total_failed = 0
+    for symbol, name, market in SYMBOLS:
+        print(f"\n{name} ({symbol}):")
+        symbol_results = [r for r in results if r["symbol"] == symbol]
+        
+        for r in symbol_results:
+            status = "✓" if r["success"] else "✗"
+            ds = r["datasource"] or "N/A"
+            count = r["count"] if r["success"] else "-"
+            print(f"  {status} {r['interval']:8}: {count:>6} 条 (数据源: {ds})")
     
+    total_success = sum(1 for r in results if r["success"])
+    total_total = len(results)
+    print(f"\n总计: {total_success}/{total_total} 成功")
+    
+    success_count = {}
+    fail_count = {}
     for r in results:
-        print(f"\n{r['name']} ({r['symbol']}):")
-        for interval, interval_name in INTERVALS:
-            result = r["intervals"].get(interval, {})
-            if result.get("success"):
-                print(f"  ✓ {interval_name}: {result.get('count')} 条数据 (数据源: {result.get('datasource')})")
-                total_success += 1
-            else:
-                print(f"  ✗ {interval_name}: {result.get('message', '失败')}")
-                total_failed += 1
+        if r["success"]:
+            key = f"{r['symbol']}_{r['interval']}"
+            success_count[key] = r["count"]
+        else:
+            key = f"{r['symbol']}_{r['interval']}"
+            fail_count[key] = r["message"]
     
-    print(f"\n总计: 成功 {total_success} 个周期, 失败 {total_failed} 个周期")
+    print("\n详细数据:")
+    print(json.dumps({"success": success_count, "failed": fail_count}, ensure_ascii=False, indent=2))
     
-    summary_path = os.path.join(PROJECT_DIR, "downloaded_data", "download_summary.json")
-    with open(summary_path, "w", encoding="utf-8") as f:
-        json.dump({
-            "download_time": datetime.now().isoformat(),
-            "total_success": total_success,
-            "total_failed": total_failed,
-            "results": results,
-        }, f, ensure_ascii=False, indent=2)
-    print(f"\n下载摘要已保存到: {summary_path}")
+    return results
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
