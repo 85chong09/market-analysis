@@ -2853,22 +2853,30 @@
                 if (typeof window.__TAURI_INTERNALS__ !== 'undefined' || 
                     typeof window.__TAURI__ !== 'undefined') {
                     let invoke;
-                    try {
-                        const module = await import('@tauri-apps/api/core');
-                        invoke = module.invoke;
-                    } catch (importError) {
-                        if (window.__TAURI__ && window.__TAURI__.invoke) {
-                            invoke = window.__TAURI__.invoke;
-                        } else {
-                            console.warn(`Module import failed, trying window.invoke: ${importError.message}`);
-                            if (window.invoke) {
-                                invoke = window.invoke;
-                            } else {
-                                throw importError;
-                            }
+                    
+                    if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
+                        invoke = window.__TAURI_INTERNALS__.invoke;
+                    }
+                    else if (window.__TAURI__ && window.__TAURI__.invoke) {
+                        invoke = window.__TAURI__.invoke;
+                    }
+                    else if (window.invoke) {
+                        invoke = window.invoke;
+                    }
+                    else {
+                        try {
+                            const module = await import('@tauri-apps/api/core');
+                            invoke = module.invoke;
+                        } catch (importError) {
+                            console.warn(`Module import failed: ${importError.message}`);
+                            throw importError;
                         }
                     }
-                    return await invoke(command, params);
+                    
+                    if (invoke) {
+                        console.log(`[Tauri] Invoke: ${command}`, params);
+                        return await invoke(command, params);
+                    }
                 }
             } catch (error) {
                 console.warn(`Tauri invoke failed, using mock data: ${error.message}`);
@@ -2886,8 +2894,29 @@
                     return getMockDatasourceDetail(params.id);
                 case 'get_datasource_statistics':
                     return getMockStatistics();
+                case 'download_and_store_klines':
+                case 'download_klines':
+                    return {
+                        success: false,
+                        message: '当前运行在 Mock 模式下，无法执行真实的数据下载。请确保通过 Tauri 桌面应用运行此程序。',
+                        symbol: params.request?.symbol,
+                        interval: params.request?.interval,
+                        count: 0,
+                        columns: null,
+                        data_sample: null,
+                        raw_output: null
+                    };
                 default:
-                    return null;
+                    return {
+                        success: false,
+                        message: `Mock 模式不支持命令: ${command}`,
+                        symbol: null,
+                        interval: null,
+                        count: 0,
+                        columns: null,
+                        data_sample: null,
+                        raw_output: null
+                    };
             }
         }
         
