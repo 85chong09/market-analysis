@@ -2488,6 +2488,7 @@
         let currentDetailTab = 'overview';
         let selectedDatasourceId = null;
         let currentDatasource = null;
+        let currentDatasources = [];
         
         function navigateTo(page) {
             document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
@@ -2926,10 +2927,13 @@ except Exception as e:
                 let datasources = [];
                 datasources = await invokeBackend('get_datasource_list', { usageType });
                 
+                currentDatasources = datasources;
                 renderDatasources(datasources);
             } catch (error) {
                 console.error('Failed to load datasources:', error);
-                renderDatasources(getMockDatasources());
+                const mockDatasources = getMockDatasources();
+                currentDatasources = mockDatasources;
+                renderDatasources(mockDatasources);
             }
         }
         
@@ -3422,8 +3426,57 @@ except Exception as e:
         async function editDatasource(id) {
             try {
                 let datasource = await invokeBackend('get_datasource', { id });
+                
                 if (!datasource) {
                     datasource = getMockDatasourceDetail(id);
+                }
+                
+                if (!datasource) {
+                    const listDs = currentDatasources.find(d => d.id === id);
+                    if (listDs) {
+                        datasource = {
+                            ...listDs,
+                            health_check_config: {
+                                enabled: true,
+                                interval_seconds: 60,
+                                timeout_seconds: 30,
+                                failure_threshold: 3,
+                                success_threshold: 2
+                            },
+                            circuit_breaker_config: {
+                                enabled: true,
+                                failure_threshold: 5,
+                                recovery_timeout_seconds: 60,
+                                half_open_max_calls: 3
+                            },
+                            failover_config: {
+                                enabled: true,
+                                role: listDs.role,
+                                priority: listDs.priority || 100,
+                                failover_to: null,
+                                auto_failback: true,
+                                failback_delay_seconds: 300
+                            },
+                            alert_config: {
+                                enabled: true,
+                                on_connection_failure: true,
+                                on_data_quality_degradation: true,
+                                on_high_latency: true,
+                                latency_threshold_ms: 5000,
+                                data_quality_threshold: 0.7,
+                                notification_channels: []
+                            },
+                            statistics: getMockStatistics(),
+                            validation_rules: [],
+                            config: listDs.config || { timeout: 30, retry_times: 3 },
+                            script: getDefaultScript(listDs.name)
+                        };
+                    }
+                }
+                
+                if (!datasource) {
+                    showToast('无法加载数据源信息', 'error');
+                    return;
                 }
                 
                 openModal('new-datasource', true);
@@ -3448,11 +3501,11 @@ except Exception as e:
                 
                 document.getElementById('datasource-description').value = datasource.description || '';
                 document.getElementById('datasource-config').value = datasource.config ? JSON.stringify(datasource.config, null, 2) : '{}';
-                document.getElementById('datasource-script').value = datasource.script || '';
+                document.getElementById('datasource-script').value = datasource.script || getDefaultScript(datasource.name);
                 
             } catch (error) {
                 console.error('Failed to load datasource:', error);
-                showToast('加载数据源失败: ' + error, 'error');
+                showToast('加载数据源失败: ' + error.message, 'error');
             }
         }
         
