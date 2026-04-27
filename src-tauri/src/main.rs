@@ -71,6 +71,7 @@ fn main() {
             download_and_store_klines_with_fallback,
             batch_download_and_store,
             import_json_data,
+            check_download_environment,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

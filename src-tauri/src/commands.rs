@@ -2204,3 +2204,160 @@ async fn import_single_json_file(
         }
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EnvironmentCheckResult {
+    pub success: bool,
+    pub message: String,
+    pub current_dir: String,
+    pub script_found: bool,
+    pub script_path: Option<String>,
+    pub python_available: bool,
+    pub python_version: Option<String>,
+    pub python_path: Option<String>,
+    pub required_packages: Vec<PackageCheckResult>,
+    pub errors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PackageCheckResult {
+    pub name: String,
+    pub available: bool,
+    pub version: Option<String>,
+    pub error: Option<String>,
+}
+
+#[tauri::command]
+pub async fn check_download_environment() -> EnvironmentCheckResult {
+    let mut errors: Vec<String> = Vec::new();
+    let mut required_packages: Vec<PackageCheckResult> = Vec::new();
+    
+    let current_dir = match std::env::current_dir() {
+        Ok(dir) => dir.to_string_lossy().to_string(),
+        Err(e) => {
+            errors.push(format!("无法获取当前目录: {}", e));
+            "未知".to_string()
+        }
+    };
+    
+    let script_path = find_downloader_script();
+    let script_found = script_path.is_some();
+    let script_path_str = script_path.map(|p| p.to_string_lossy().to_string());
+    
+    let mut python_available = false;
+    let mut python_version: Option<String> = None;
+    let mut python_path: Option<String> = None;
+    
+    let python_commands = vec!["python", "python3", "py"];
+    
+    for cmd in &python_commands {
+        match tokio::process::Command::new(cmd)
+            .arg("--version")
+            .output()
+            .await
+        {
+            Ok(output) => {
+                if output.status.success() {
+                    python_available = true;
+                    python_path = Some(cmd.to_string());
+                    let version_str = String::from_utf8_lossy(&output.stdout);
+                    let version_str = if version_str.is_empty() {
+                        String::from_utf8_lossy(&output.stderr).to_string()
+                    } else {
+                        version_str.to_string()
+                    };
+                    python_version = Some(version_str.trim().to_string());
+                    break;
+                }
+            }
+            Err(e) => {
+                errors.push(format!("检查 {} 失败: {}", cmd, e));
+            }
+        }
+    }
+    
+    if python_available {
+        let packages_to_check = vec![
+            ("pandas", "pandas"),
+            ("requests", "requests"),
+            ("akshare", "akshare"),
+            ("baostock", "baostock"),
+        ];
+        
+        for (import_name, package_name) in packages_to_check {
+            let check_script = format!(
+                "import {}; print({}.__version__ if hasattr({}, '__version__') else 'installed')",
+                import_name, import_name, import_name
+            );
+            
+            let python_cmd = python_path.as_deref().unwrap_or("python");
+            
+            match tokio::process::Command::new(python_cmd)
+                .arg("-c")
+                .arg(&check_script)
+                .output()
+                .await
+            {
+                Ok(output) => {
+                    if output.status.success() {
+                        let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                        required_packages.push(PackageCheckResult {
+                            name: package_name.to_string(),
+                            available: true,
+                            version: Some(version),
+                            error: None,
+                        });
+                    } else {
+                        let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                        required_packages.push(PackageCheckResult {
+                            name: package_name.to_string(),
+                            available: false,
+                            version: None,
+                            error: Some(if error.is_empty() { "安装失败".to_string() } else { error }),
+                        });
+                    }
+                }
+                Err(e) => {
+                    required_packages.push(PackageCheckResult {
+                        name: package_name.to_string(),
+                        available: false,
+                        version: None,
+                        error: Some(format!("执行检查失败: {}", e)),
+                    });
+                }
+            }
+        }
+    }
+    
+    let all_packages_ok = required_packages.iter().all(|p| p.available);
+    let success = script_found && python_available && all_packages_ok;
+    
+    let message = if success {
+        "环境检查通过，可以正常下载数据".to_string()
+    } else {
+        let mut issues = Vec::new();
+        if !script_found {
+            issues.push("找不到 data_downloader.py 脚本");
+        }
+        if !python_available {
+            issues.push("Python 不可用");
+        }
+        if !all_packages_ok {
+            issues.push("缺少必要的 Python 包");
+        }
+        format!("环境检查失败: {}", issues.join(", "))
+    };
+    
+    EnvironmentCheckResult {
+        success,
+        message,
+        current_dir,
+        script_found,
+        script_path: script_path_str,
+        python_available,
+        python_version,
+        python_path,
+        required_packages,
+        errors,
+    }
+}
