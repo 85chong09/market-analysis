@@ -55,6 +55,22 @@ fn main() {
             save_datasource,
             delete_datasource,
             test_datasource_connection,
+            update_health_check_config,
+            update_circuit_breaker_config,
+            update_failover_config,
+            update_alert_config,
+            add_validation_rule,
+            remove_validation_rule,
+            reset_circuit_breaker,
+            get_datasource_statistics,
+            reset_datasource_statistics,
+            download_klines,
+            download_and_store_klines,
+            get_stored_symbols,
+            download_klines_with_fallback,
+            download_and_store_klines_with_fallback,
+            batch_download_and_store,
+            import_json_data,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

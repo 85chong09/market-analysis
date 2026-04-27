@@ -1211,27 +1211,43 @@ pub struct KLineDataItem {
     pub turnover: Option<f64>,
 }
 
+fn find_downloader_script() -> Option<std::path::PathBuf> {
+    let current_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    
+    let candidates = vec![
+        current_dir.join("data_downloader.py"),
+        current_dir.parent().map(|p| p.join("data_downloader.py")).unwrap_or_else(|| PathBuf::from("")),
+        current_dir.join("..").join("data_downloader.py"),
+    ];
+    
+    for candidate in candidates {
+        if candidate.exists() {
+            return Some(candidate);
+        }
+    }
+    
+    None
+}
+
 #[tauri::command]
 pub async fn download_klines(
     request: DownloadKlinesRequest,
 ) -> Result<DownloadKlinesResult, String> {
-    let project_dir = std::env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."));
-    
-    let downloader_path = project_dir.join("data_downloader.py");
-    
-    if !downloader_path.exists() {
-        return Ok(DownloadKlinesResult {
-            success: false,
-            message: format!("数据下载脚本不存在: {:?}", downloader_path),
-            symbol: None,
-            interval: None,
-            count: None,
-            columns: None,
-            data_sample: None,
-            raw_output: None,
-        });
-    }
+    let downloader_path = match find_downloader_script() {
+        Some(path) => path,
+        None => {
+            return Ok(DownloadKlinesResult {
+                success: false,
+                message: "数据下载脚本不存在，请确保 data_downloader.py 在项目目录中".to_string(),
+                symbol: None,
+                interval: None,
+                count: None,
+                columns: None,
+                data_sample: None,
+                raw_output: None,
+            });
+        }
+    };
     
     let mut args = vec![
         "download".to_string(),
@@ -1950,4 +1966,241 @@ pub async fn batch_download_and_store(
         started_at,
         completed_at,
     })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportJsonDataResult {
+    pub success: bool,
+    pub message: String,
+    pub total_files: usize,
+    pub imported_files: usize,
+    pub failed_files: usize,
+    pub total_records: usize,
+    pub results: Vec<ImportFileResult>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportFileResult {
+    pub file_name: String,
+    pub symbol: String,
+    pub interval: String,
+    pub success: bool,
+    pub count: Option<usize>,
+    pub message: String,
+}
+
+fn find_downloaded_data_dir() -> Option<std::path::PathBuf> {
+    let current_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    
+    let candidates = vec![
+        current_dir.join("downloaded_data"),
+        current_dir.parent().map(|p| p.join("downloaded_data")).unwrap_or_else(|| PathBuf::from("")),
+        current_dir.join("..").join("downloaded_data"),
+    ];
+    
+    for candidate in candidates {
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+    }
+    
+    None
+}
+
+#[tauri::command]
+pub async fn import_json_data(
+    state: State<'_, Arc<AppState>>,
+) -> Result<ImportJsonDataResult, String> {
+    let data_dir = match find_downloaded_data_dir() {
+        Some(dir) => dir,
+        None => {
+            return Ok(ImportJsonDataResult {
+                success: false,
+                message: "未找到 downloaded_data 目录".to_string(),
+                total_files: 0,
+                imported_files: 0,
+                failed_files: 0,
+                total_records: 0,
+                results: Vec::new(),
+            });
+        }
+    };
+    
+    let mut results: Vec<ImportFileResult> = Vec::new();
+    let mut total_files = 0;
+    let mut imported_files = 0;
+    let mut failed_files = 0;
+    let mut total_records = 0;
+    
+    if let Ok(entries) = std::fs::read_dir(&data_dir) {
+        for entry in entries.flatten() {
+            if let Ok(file_type) = entry.file_type() {
+                if file_type.is_file() {
+                    let file_path = entry.path();
+                    let file_name = entry.file_name().to_string_lossy().to_string();
+                    
+                    if file_name.ends_with(".json") && !file_name.eq("download_summary.json") {
+                        total_files += 1;
+                        
+                        let result = import_single_json_file(&state, &file_path, &file_name).await;
+                        
+                        if result.success {
+                            imported_files += 1;
+                            total_records += result.count.unwrap_or(0);
+                        } else {
+                            failed_files += 1;
+                        }
+                        
+                        results.push(result);
+                    }
+                }
+            }
+        }
+    }
+    
+    let success = total_files > 0 && failed_files == 0;
+    let message = if success {
+        format!("成功导入 {} 个文件，共 {} 条记录", imported_files, total_records)
+    } else if imported_files > 0 {
+        format!("部分导入成功：{} 个成功，{} 个失败", imported_files, failed_files)
+    } else {
+        "没有找到可导入的 JSON 文件".to_string()
+    };
+    
+    Ok(ImportJsonDataResult {
+        success,
+        message,
+        total_files,
+        imported_files,
+        failed_files,
+        total_records,
+        results,
+    })
+}
+
+async fn import_single_json_file(
+    state: &State<'_, Arc<AppState>>,
+    file_path: &std::path::Path,
+    file_name: &str,
+) -> ImportFileResult {
+    let content = match std::fs::read_to_string(file_path) {
+        Ok(c) => c,
+        Err(e) => {
+            return ImportFileResult {
+                file_name: file_name.to_string(),
+                symbol: "".to_string(),
+                interval: "".to_string(),
+                success: false,
+                count: None,
+                message: format!("读取文件失败: {}", e),
+            };
+        }
+    };
+    
+    let json: serde_json::Value = match serde_json::from_str(&content) {
+        Ok(j) => j,
+        Err(e) => {
+            return ImportFileResult {
+                file_name: file_name.to_string(),
+                symbol: "".to_string(),
+                interval: "".to_string(),
+                success: false,
+                count: None,
+                message: format!("解析 JSON 失败: {}", e),
+            };
+        }
+    };
+    
+    let symbol = json.get("symbol")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    
+    let interval = json.get("interval")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    
+    let data = match json.get("data").and_then(|v| v.as_array()) {
+        Some(d) => d,
+        None => {
+            return ImportFileResult {
+                file_name: file_name.to_string(),
+                symbol,
+                interval,
+                success: false,
+                count: None,
+                message: "JSON 中缺少 data 字段".to_string(),
+            };
+        }
+    };
+    
+    if data.is_empty() {
+        return ImportFileResult {
+            file_name: file_name.to_string(),
+            symbol,
+            interval,
+            success: true,
+            count: Some(0),
+            message: "文件中没有数据".to_string(),
+        };
+    }
+    
+    let mut klines: Vec<arrow_data::KLine> = Vec::new();
+    
+    for item in data {
+        let timestamp_str = item.get("timestamp")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        
+        let timestamp = parse_timestamp(timestamp_str);
+        
+        let open = item.get("open").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let high = item.get("high").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let low = item.get("low").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let close = item.get("close").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let volume = item.get("volume").and_then(|v| v.as_u64()).unwrap_or(0);
+        let turnover = item.get("turnover").and_then(|v| v.as_f64());
+        
+        let mut kline = arrow_data::KLine::new(
+            timestamp,
+            format!("{}_{}", symbol, interval),
+            open,
+            high,
+            low,
+            close,
+            volume,
+        );
+        
+        if let Some(t) = turnover {
+            kline = kline.with_turnover(t);
+        }
+        
+        klines.push(kline);
+    }
+    
+    let storage_symbol = format!("{}_{}", symbol, interval);
+    
+    match state.storage.store_klines(&storage_symbol, &klines) {
+        Ok(_) => {
+            ImportFileResult {
+                file_name: file_name.to_string(),
+                symbol,
+                interval,
+                success: true,
+                count: Some(klines.len()),
+                message: format!("成功导入 {} 条记录", klines.len()),
+            }
+        }
+        Err(e) => {
+            ImportFileResult {
+                file_name: file_name.to_string(),
+                symbol,
+                interval,
+                success: false,
+                count: None,
+                message: format!("存储数据失败: {}", e),
+            }
+        }
+    }
 }
