@@ -160,15 +160,35 @@ fn initialize_default_datasources(state: &Arc<AppState>) -> Result<(), Box<dyn s
             "timeout": 30,
             "retry_times": 3
         }),
-        script: r#"try:
+        script: r#"import sys
+import subprocess
+
+def check_and_install(package_name, install_name=None):
+    install_name = install_name or package_name
+    try:
+        __import__(package_name)
+        return True
+    except ImportError:
+        print(f'FAILED: {package_name} 未安装')
+        print(f'提示: 请运行以下命令安装: pip install {install_name}')
+        return False
+
+if not check_and_install('akshare'):
+    sys.exit(1)
+
+try:
     import akshare as ak
+    
+    print('正在测试 AkShare 连接...')
+    print('获取 A 股实时行情数据...')
+    
     df = ak.stock_zh_a_spot_em()
-    if len(df) > 0:
+    
+    if df is not None and len(df) > 0:
+        print(f'成功获取 {len(df)} 条数据')
         print('SUCCESS')
     else:
-        print('FAILED: No data returned')
-except ImportError as e:
-    print(f'FAILED: AkShare not installed - {str(e)}')
+        print('FAILED: 未获取到数据')
 except Exception as e:
     print(f'FAILED: {str(e)}')
 "#.to_string(),
@@ -205,20 +225,60 @@ except Exception as e:
         config: serde_json::json!({
             "timeout": 30
         }),
-        script: r#"try:
+        script: r#"import sys
+import subprocess
+
+def check_and_install(package_name, install_name=None):
+    install_name = install_name or package_name
+    try:
+        __import__(package_name)
+        return True
+    except ImportError:
+        print(f'FAILED: {package_name} 未安装')
+        print(f'提示: 请运行以下命令安装: pip install {install_name}')
+        return False
+
+if not check_and_install('baostock'):
+    sys.exit(1)
+
+try:
     import baostock as bs
+    
+    print('正在测试 Baostock 连接...')
+    print('登录 Baostock 服务器...')
+    
     lg = bs.login()
+    
     if lg.error_code == '0':
-        rs = bs.query_history_k_data_plus("sh.000001", "date,code,open", start_date='2024-01-01', end_date='2024-01-31', frequency="d", adjustflag="3")
+        print('登录成功')
+        print('获取上证指数历史数据...')
+        
+        rs = bs.query_history_k_data_plus(
+            "sh.000001", 
+            "date,code,open,high,low,close,volume", 
+            start_date='2024-01-01', 
+            end_date='2024-01-31', 
+            frequency="d", 
+            adjustflag="3"
+        )
+        
         if rs.error_code == '0':
-            print('SUCCESS')
+            data_list = []
+            while (rs.error_code == '0') & rs.next():
+                data_list.append(rs.get_row_data())
+            
+            if len(data_list) > 0:
+                print(f'成功获取 {len(data_list)} 条数据')
+                print('SUCCESS')
+            else:
+                print('FAILED: 未获取到数据')
         else:
-            print(f'FAILED: {rs.error_msg}')
+            print(f'FAILED: 查询失败 - {rs.error_msg}')
+        
         bs.logout()
+        print('已登出')
     else:
-        print(f'FAILED: Login failed - {lg.error_msg}')
-except ImportError as e:
-    print(f'FAILED: Baostock not installed - {str(e)}')
+        print(f'FAILED: 登录失败 - {lg.error_msg}')
 except Exception as e:
     print(f'FAILED: {str(e)}')
 "#.to_string(),
@@ -256,25 +316,71 @@ except Exception as e:
             "cache_enabled": true,
             "cache_ttl": 3600
         }),
-        script: r#"try:
-    import tushare as ts
-    df = ts.get_realtime_quotes('000001')
-    if len(df) > 0:
-        print('SUCCESS')
-    else:
-        print('FAILED: No data returned')
-except ImportError as e:
+        script: r#"import sys
+import subprocess
+
+def check_and_install(package_name, install_name=None):
+    install_name = install_name or package_name
+    try:
+        __import__(package_name)
+        return True
+    except ImportError:
+        return False
+
+print('正在检测可用的数据源库...')
+
+has_tushare = check_and_install('tushare')
+has_akshare = check_and_install('akshare')
+
+if not has_tushare and not has_akshare:
+    print('FAILED: 未安装任何数据源库')
+    print('提示: 请运行以下命令之一安装:')
+    print('  pip install akshare  (推荐)')
+    print('  pip install tushare')
+    sys.exit(1)
+
+print(f'可用库: tushare={has_tushare}, akshare={has_akshare}')
+
+if has_akshare:
     try:
         import akshare as ak
+        
+        print('使用 AkShare 测试连接...')
+        print('获取 A 股实时行情数据...')
+        
         df = ak.stock_zh_a_spot_em()
-        if len(df) > 0:
+        
+        if df is not None and len(df) > 0:
+            print(f'成功获取 {len(df)} 条数据')
             print('SUCCESS')
         else:
-            print('FAILED: No data returned')
-    except ImportError:
-        print(f'FAILED: No data library installed - {str(e)}')
-except Exception as e:
-    print(f'FAILED: {str(e)}')
+            print('FAILED: 未获取到数据')
+    except Exception as e:
+        print(f'AkShare 测试失败: {str(e)}')
+        if has_tushare:
+            print('尝试使用 Tushare...')
+        else:
+            print(f'FAILED: {str(e)}')
+
+if has_tushare and not has_akshare:
+    try:
+        import tushare as ts
+        
+        print('使用 Tushare 测试连接...')
+        print('获取股票实时行情数据...')
+        print('注意: Tushare 部分功能需要 token 配置')
+        
+        df = ts.get_realtime_quotes('000001')
+        
+        if df is not None and len(df) > 0:
+            print(f'成功获取 {len(df)} 条数据')
+            print('SUCCESS')
+        else:
+            print('FAILED: 未获取到数据')
+            print('提示: 某些 Tushare 接口可能需要设置 token')
+            print('  示例: ts.set_token("your_token")')
+    except Exception as e:
+        print(f'FAILED: {str(e)}')
 "#.to_string(),
         status: ConnectionStatus::Unknown,
         last_test_at: None,
