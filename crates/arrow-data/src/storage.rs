@@ -29,6 +29,7 @@ impl PartialEq for PartitionKey {
 
 impl Eq for PartitionKey {}
 
+#[derive(Debug)]
 pub struct StorageEngine {
     base_path: PathBuf,
     partitions: DashMap<PartitionKey, PathBuf>,

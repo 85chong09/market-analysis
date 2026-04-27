@@ -1267,9 +1267,10 @@ pub async fn download_klines(
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     
     if !output.status.success() {
+        let error_msg = if !stderr.is_empty() { stderr } else { stdout.clone() };
         return Ok(DownloadKlinesResult {
             success: false,
-            message: format!("下载失败: {}", if !stderr.is_empty() { stderr } else { stdout }),
+            message: format!("下载失败: {}", error_msg),
             symbol: None,
             interval: None,
             count: None,
@@ -1898,7 +1899,7 @@ pub async fn batch_download_and_store(
             
             let result = if request.store_to_database {
                 download_and_store_klines_with_fallback(
-                    State::from_inner(state.inner()),
+                    state.clone(),
                     item_request
                 ).await
             } else {
