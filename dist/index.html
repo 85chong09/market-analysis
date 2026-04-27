@@ -2235,3 +2235,1457 @@
             </div>
         </div>
     </main>
+    
+    <div id="modal-new-datasource" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3 id="datasource-modal-title">新增数据源</h3>
+                <button class="modal-close" onclick="closeModal('new-datasource')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="datasource-edit-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">数据源类型</label>
+                        <select class="form-select" id="datasource-usage">
+                            <option value="backtest">回测数据源</option>
+                            <option value="live">实盘数据源</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">数据源名称</label>
+                        <select class="form-select" id="datasource-name">
+                            <option value="">选择或自定义</option>
+                            <option value="AkShare">AkShare</option>
+                            <option value="Baostock">Baostock</option>
+                            <option value="Ashare-stockAnalysis">Ashare-stockAnalysis</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group" id="custom-name-group" style="display: none;">
+                    <label class="form-label">自定义名称</label>
+                    <input type="text" class="form-input" id="datasource-custom-name" placeholder="输入自定义数据源名称">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">描述</label>
+                    <input type="text" class="form-input" id="datasource-description" placeholder="简要描述数据源">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">配置参数 (JSON)</label>
+                    <textarea class="form-textarea" id="datasource-config" style="height: 100px;" placeholder='{"api_key": "your_key", "timeout": 30}'></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Python 连接脚本</label>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm text-gray-400">用于测试数据源连接是否正常</span>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary" onclick="generateScript()">自动生成</button>
+                            <button class="btn btn-sm btn-secondary" onclick="uploadScript()">上传文件</button>
+                        </div>
+                    </div>
+                    <textarea class="form-textarea" id="datasource-script" style="height: 200px;" placeholder="# 在此编写 Python 连接测试脚本
+# 脚本需要输出 'SUCCESS' 表示连接成功
+# 输出其他内容表示连接失败"></textarea>
+                    <input type="file" id="script-upload" accept=".py" style="display: none;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-datasource')">取消</button>
+                <button class="btn btn-primary" onclick="testDatasourceConnection()">测试连接</button>
+                <button class="btn btn-success" onclick="saveDatasource()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-new-backtest" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>创建新回测</h3>
+                <button class="modal-close" onclick="closeModal('new-backtest')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">回测名称</label>
+                    <input type="text" class="form-input" placeholder="输入回测名称">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">选择策略</label>
+                    <select class="form-select">
+                        <option value="">请选择策略</option>
+                        <option value="sma">SMA Cross - 简单移动平均线交叉</option>
+                        <option value="momentum">Momentum - 动量突破</option>
+                        <option value="mean">Mean Reversion - 均值回归</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">选择标的</label>
+                    <select class="form-select" multiple style="height: 120px;">
+                        <option>AAPL - Apple Inc.</option>
+                        <option>MSFT - Microsoft Corporation</option>
+                        <option>GOOGL - Alphabet Inc.</option>
+                        <option>TSLA - Tesla Inc.</option>
+                        <option>NVDA - NVIDIA Corporation</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">开始日期</label>
+                        <input type="date" class="form-input" value="2023-01-01">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">结束日期</label>
+                        <input type="date" class="form-input" value="2024-01-01">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">初始资金</label>
+                        <input type="number" class="form-input" value="1000000" step="10000">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">时间周期</label>
+                        <select class="form-select">
+                            <option>1分钟</option>
+                            <option>5分钟</option>
+                            <option>15分钟</option>
+                            <option>1小时</option>
+                            <option selected>日线</option>
+                            <option>周线</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">手续费率</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">滑点</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-backtest')">取消</button>
+                <button class="btn btn-primary" onclick="createBacktest()">创建并运行</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-new-strategy" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 800px;">
+            <div class="modal-header">
+                <h3>创建新策略</h3>
+                <button class="modal-close" onclick="closeModal('new-strategy')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">策略名称</label>
+                        <input type="text" class="form-input" placeholder="输入策略名称">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">编程语言</label>
+                        <select class="form-select">
+                            <option value="rust">Rust</option>
+                            <option value="python">Python</option>
+                            <option value="javascript">JavaScript</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">策略描述</label>
+                    <input type="text" class="form-input" placeholder="简要描述策略逻辑">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">策略代码</label>
+                    <textarea class="form-textarea" style="height: 300px;" placeholder="// 在此编写策略代码"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-strategy')">取消</button>
+                <button class="btn btn-primary" onclick="saveStrategy()">保存策略</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-new-validation-rule" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 id="validation-modal-title">添加验证规则</h3>
+                <button class="modal-close" onclick="closeModal('new-validation-rule')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="validation-edit-id">
+                <div class="form-group">
+                    <label class="form-label">规则名称</label>
+                    <input type="text" class="form-input" id="validation-rule-name" placeholder="输入规则名称">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">规则类型</label>
+                        <select class="form-select" id="validation-rule-type">
+                            <option value="range_check">range_check - 范围检查</option>
+                            <option value="null_check">null_check - 空值检查</option>
+                            <option value="duplicate_check">duplicate_check - 重复检查</option>
+                            <option value="schema_check">schema_check - 结构检查</option>
+                            <option value="format_check">format_check - 格式检查</option>
+                            <option value="custom_script">custom_script - 自定义脚本</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">严重级别</label>
+                        <select class="form-select" id="validation-severity">
+                            <option value="Info">Info - 信息</option>
+                            <option value="Warning">Warning - 警告</option>
+                            <option value="Critical">Critical - 严重</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="flex justify-between items-center">
+                        <label class="form-label" style="margin-bottom: 0;">启用规则</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="validation-enabled" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">规则配置 (JSON)</label>
+                    <textarea class="form-textarea" id="validation-rule-config" style="height: 120px;" placeholder='{"field": "price", "min": 0, "max": 1000000}'></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-validation-rule')">取消</button>
+                <button class="btn btn-primary" onclick="saveValidationRule()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentDatasourceTab = 'backtest';
+        let currentDetailTab = 'overview';
+        let selectedDatasourceId = null;
+        let currentDatasource = null;
+        
+        function navigateTo(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById('page-' + page).classList.remove('hidden');
+            
+            document.querySelectorAll('.sidebar-nav a').forEach(a => {
+                a.classList.remove('active');
+                if (a.dataset.page === page) {
+                    a.classList.add('active');
+                }
+            });
+        }
+        
+        document.querySelectorAll('.sidebar-nav a').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigateTo(link.dataset.page);
+            });
+        });
+        
+        function openModal(modalId) {
+            if (modalId === 'new-datasource') {
+                resetDatasourceModal();
+            }
+            if (modalId === 'new-validation-rule') {
+                resetValidationRuleModal();
+            }
+            document.getElementById('modal-' + modalId).classList.remove('hidden');
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById('modal-' + modalId).classList.add('hidden');
+        }
+        
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) {
+                    overlay.classList.add('hidden');
+                }
+            });
+        });
+        
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+        
+        function createBacktest() {
+            closeModal('new-backtest');
+            showToast('回测任务已创建并开始运行！', 'success');
+        }
+        
+        function saveStrategy() {
+            closeModal('new-strategy');
+            showToast('策略已保存！', 'success');
+        }
+        
+        function generateData() {
+            showToast('模拟数据生成中...', 'info');
+        }
+        
+        function importData() {
+            showToast('选择要导入的数据文件', 'info');
+        }
+        
+        async function invokeBackend(command, params) {
+            if (typeof window.__TAURI_INTERNALS__ !== 'undefined') {
+                try {
+                    const { invoke } = await import('@tauri-apps/api/core');
+                    return await invoke(command, params);
+                } catch (error) {
+                    console.error(`Backend invoke error: ${command}`, error);
+                    throw error;
+                }
+            } else {
+                console.log(`[Mock] Invoke: ${command}`, params);
+                return getMockData(command, params);
+            }
+        }
+        
+        function getMockData(command, params) {
+            switch (command) {
+                case 'get_datasource_list':
+                    return getMockDatasources();
+                case 'get_datasource':
+                    return getMockDatasourceDetail(params.id);
+                case 'get_datasource_statistics':
+                    return getMockStatistics();
+                default:
+                    return null;
+            }
+        }
+        
+        function getMockDatasources() {
+            return [
+                {
+                    id: '11111111-1111-1111-1111-111111111111',
+                    name: 'AkShare',
+                    description: '开源财经数据接口库',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    health_status: 'Healthy',
+                    data_quality_score: 0.95,
+                    error_rate: 0.0,
+                    role: 'Primary',
+                    priority: 100,
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                },
+                {
+                    id: '22222222-2222-2222-2222-222222222222',
+                    name: 'Baostock',
+                    description: '证券宝股票数据接口',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    health_status: 'Healthy',
+                    data_quality_score: 0.88,
+                    error_rate: 0.02,
+                    role: 'Secondary',
+                    priority: 90,
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                },
+                {
+                    id: '33333333-3333-3333-3333-333333333333',
+                    name: 'Ashare-stockAnalysis',
+                    description: 'Ashare 股票数据分析库',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    health_status: 'Healthy',
+                    data_quality_score: 0.92,
+                    error_rate: 0.01,
+                    role: 'Fallback',
+                    priority: 80,
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                }
+            ];
+        }
+        
+        function getMockDatasourceDetail(id) {
+            const mocks = getMockDatasources();
+            const ds = mocks.find(d => d.id === id);
+            if (!ds) return null;
+            
+            return {
+                ...ds,
+                health_check_config: {
+                    enabled: true,
+                    interval_seconds: 60,
+                    timeout_seconds: 30,
+                    failure_threshold: 3,
+                    success_threshold: 2
+                },
+                health_check_status: {
+                    last_check_at: null,
+                    last_success_at: null,
+                    last_failure_at: null,
+                    consecutive_failures: 0,
+                    consecutive_successes: 0,
+                    avg_response_time_ms: null,
+                    last_response_time_ms: null
+                },
+                circuit_breaker_config: {
+                    enabled: true,
+                    failure_threshold: 5,
+                    recovery_timeout_seconds: 60,
+                    half_open_max_calls: 3
+                },
+                circuit_breaker_status: {
+                    state: 'Closed',
+                    state_changed_at: '2024-01-01T00:00:00Z',
+                    failure_count: 0,
+                    success_count_in_half_open: 0
+                },
+                failover_config: {
+                    enabled: true,
+                    role: ds.role,
+                    priority: ds.priority,
+                    failover_to: null,
+                    auto_failback: true,
+                    failback_delay_seconds: 300
+                },
+                failover_status: {
+                    is_active: false,
+                    failed_over_at: null,
+                    failed_over_from: null,
+                    failback_scheduled_at: null
+                },
+                alert_config: {
+                    enabled: true,
+                    on_connection_failure: true,
+                    on_data_quality_degradation: true,
+                    on_high_latency: true,
+                    latency_threshold_ms: 5000,
+                    data_quality_threshold: 0.7,
+                    notification_channels: []
+                },
+                statistics: getMockStatistics(),
+                validation_rules: [],
+                config: { timeout: 30, retry_times: 3 },
+                script: getDefaultScript(ds.name)
+            };
+        }
+        
+        function getMockStatistics() {
+            return {
+                total_requests: 150,
+                successful_requests: 147,
+                failed_requests: 3,
+                total_data_points: 50000,
+                total_bytes_received: 10485760,
+                avg_response_time_ms: 245.5,
+                min_response_time_ms: 120,
+                max_response_time_ms: 850,
+                request_rate_per_minute: 15.5,
+                error_rate: 0.02,
+                stats_started_at: '2024-01-01T00:00:00Z',
+                last_request_at: '2024-01-15T12:00:00Z'
+            };
+        }
+        
+        function getDefaultScript(name) {
+            const scripts = {
+                'AkShare': `try:
+    import akshare as ak
+    df = ak.stock_zh_a_spot_em()
+    if len(df) > 0:
+        print('SUCCESS')
+    else:
+        print('FAILED: No data returned')
+except ImportError as e:
+    print(f'FAILED: AkShare not installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`,
+                'Baostock': `try:
+    import baostock as bs
+    lg = bs.login()
+    if lg.error_code == '0':
+        rs = bs.query_history_k_data_plus("sh.000001", "date,code,open", start_date='2024-01-01', end_date='2024-01-31', frequency="d", adjustflag="3")
+        if rs.error_code == '0':
+            print('SUCCESS')
+        else:
+            print(f'FAILED: {rs.error_msg}')
+        bs.logout()
+    else:
+        print(f'FAILED: Login failed - {lg.error_msg}')
+except ImportError as e:
+    print(f'FAILED: Baostock not installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`,
+                'Ashare-stockAnalysis': `try:
+    import tushare as ts
+    df = ts.get_realtime_quotes('000001')
+    if len(df) > 0:
+        print('SUCCESS')
+    else:
+        print('FAILED: No data returned')
+except ImportError as e:
+    try:
+        import akshare as ak
+        df = ak.stock_zh_a_spot_em()
+        if len(df) > 0:
+            print('SUCCESS')
+        else:
+            print('FAILED: No data returned')
+    except ImportError:
+        print(f'FAILED: No data library installed - {str(e)}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`
+            };
+            return scripts[name] || `try:
+    print('SUCCESS')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`;
+        }
+        
+        function switchDatasourceTab(tab) {
+            currentDatasourceTab = tab;
+            document.querySelectorAll('#datasource-tabs .tab').forEach(t => {
+                t.classList.remove('active');
+                if (t.dataset.tab === tab) {
+                    t.classList.add('active');
+                }
+            });
+            
+            document.querySelectorAll('.datasource-tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById('datasource-tab-' + tab).classList.remove('hidden');
+            
+            loadDatasources(tab);
+            closeDetailPanel();
+        }
+        
+        async function loadDatasources(usageType) {
+            const tbody = document.getElementById('backtest-datasources');
+            if (!tbody) return;
+            
+            try {
+                let datasources = [];
+                datasources = await invokeBackend('get_datasource_list', { usageType });
+                
+                renderDatasources(datasources);
+            } catch (error) {
+                console.error('Failed to load datasources:', error);
+                renderDatasources(getMockDatasources());
+            }
+        }
+        
+        function getStatusBadge(status) {
+            const statusMap = {
+                'Connected': { class: 'badge-success', text: '已连接', indicator: 'success' },
+                'Disconnected': { class: 'badge-danger', text: '已断开', indicator: 'danger' },
+                'Error': { class: 'badge-danger', text: '错误', indicator: 'danger' },
+                'Degraded': { class: 'badge-warning', text: '降级', indicator: 'warning' },
+                'Unknown': { class: 'badge-secondary', text: '未知', indicator: 'secondary' }
+            };
+            const s = statusMap[status] || statusMap['Unknown'];
+            return `<span class="badge ${s.class}">
+                <span class="status-indicator ${s.indicator}"></span>
+                ${s.text}
+            </span>`;
+        }
+        
+        function getHealthStatusBadge(healthStatus) {
+            const map = {
+                'Healthy': { class: 'badge-success', text: '健康' },
+                'Degraded': { class: 'badge-warning', text: '降级' },
+                'Open': { class: 'badge-danger', text: '熔断' },
+                'HalfOpen': { class: 'badge-warning', text: '恢复中' },
+                'Unknown': { class: 'badge-secondary', text: '未知' }
+            };
+            const s = map[healthStatus] || map['Unknown'];
+            return `<span class="badge ${s.class}">${s.text}</span>`;
+        }
+        
+        function getRoleBadge(role) {
+            const map = {
+                'Primary': { class: 'badge-primary', text: 'Primary' },
+                'Secondary': { class: 'badge-warning', text: 'Secondary' },
+                'Fallback': { class: 'badge-secondary', text: 'Fallback' }
+            };
+            const r = map[role] || map['Primary'];
+            return `<span class="badge ${r.class}">${r.text}</span>`;
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const date = new Date(dateStr);
+                return date.toLocaleString('zh-CN');
+            } catch {
+                return '-';
+            }
+        }
+        
+        function formatScore(score) {
+            if (score === null || score === undefined) return '-';
+            return (score * 100).toFixed(1) + '%';
+        }
+        
+        function renderDatasources(datasources) {
+            const tbody = document.getElementById('backtest-datasources');
+            if (!tbody) return;
+            
+            if (datasources.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="text-center text-gray-400 py-8">
+                            暂无数据源
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = datasources.map(ds => `
+                <tr onclick="selectDatasource('${ds.id}')" style="cursor: pointer; ${selectedDatasourceId === ds.id ? 'background-color: var(--bg-hover);' : ''}">
+                    <td>${getStatusBadge(ds.status)}</td>
+                    <td><strong>${ds.name}</strong></td>
+                    <td><span class="badge ${ds.source_type === 'Builtin' ? 'badge-secondary' : 'badge-success'}">${ds.source_type === 'Builtin' ? '内置' : '自定义'}</span></td>
+                    <td>${getRoleBadge(ds.role)}</td>
+                    <td>${getHealthStatusBadge(ds.health_status)}</td>
+                    <td>${formatScore(ds.data_quality_score)}</td>
+                    <td><span class="${ds.error_rate > 0.05 ? 'badge-danger' : ds.error_rate > 0 ? 'badge-warning' : 'badge-success'}" style="padding: 2px 8px; border-radius: 4px;">${(ds.error_rate * 100).toFixed(1)}%</span></td>
+                    <td>${formatDate(ds.last_test_at)}</td>
+                    <td>
+                        <div class="flex gap-2" onclick="event.stopPropagation();">
+                            <button class="btn btn-sm btn-secondary" onclick="testDatasource('${ds.id}')">测试</button>
+                            <button class="btn btn-sm btn-secondary" onclick="editDatasource('${ds.id}')">编辑</button>
+                            ${ds.source_type !== 'Builtin' ? `<button class="btn btn-sm btn-danger" onclick="deleteDatasource('${ds.id}')">删除</button>` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function selectDatasource(id) {
+            selectedDatasourceId = id;
+            
+            try {
+                currentDatasource = await invokeBackend('get_datasource', { id });
+                if (!currentDatasource) {
+                    currentDatasource = getMockDatasourceDetail(id);
+                }
+            } catch (error) {
+                currentDatasource = getMockDatasourceDetail(id);
+            }
+            
+            showDetailPanel();
+            renderDatasourceDetail();
+            loadDatasources(currentDatasourceTab);
+        }
+        
+        function showDetailPanel() {
+            document.getElementById('datasource-detail-panel').classList.remove('hidden');
+        }
+        
+        function closeDetailPanel() {
+            document.getElementById('datasource-detail-panel').classList.add('hidden');
+            selectedDatasourceId = null;
+            currentDatasource = null;
+            loadDatasources(currentDatasourceTab);
+        }
+        
+        function switchDetailTab(tab) {
+            currentDetailTab = tab;
+            document.querySelectorAll('.detail-panel-tab').forEach(t => {
+                t.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            document.querySelectorAll('.detail-panel-content').forEach(c => {
+                c.classList.add('hidden');
+            });
+            document.getElementById('detail-tab-' + tab).classList.remove('hidden');
+            
+            if (tab === 'statistics') {
+                refreshStatistics();
+            }
+        }
+        
+        function renderDatasourceDetail() {
+            if (!currentDatasource) return;
+            
+            const ds = currentDatasource;
+            
+            document.getElementById('detail-datasource-name').textContent = ds.name;
+            document.getElementById('detail-datasource-role').textContent = ds.role;
+            document.getElementById('detail-datasource-role').className = `badge ${ds.role === 'Primary' ? 'badge-primary' : ds.role === 'Secondary' ? 'badge-warning' : 'badge-secondary'}`;
+            
+            document.getElementById('detail-source-type').textContent = ds.source_type === 'Builtin' ? '内置' : '自定义';
+            document.getElementById('detail-description').textContent = ds.description || '-';
+            document.getElementById('detail-created-at').textContent = formatDate(ds.created_at);
+            
+            document.getElementById('detail-status').innerHTML = getStatusBadge(ds.status);
+            document.getElementById('detail-health-status').innerHTML = getHealthStatusBadge(ds.health_status);
+            document.getElementById('detail-last-test').textContent = formatDate(ds.last_test_at);
+            
+            const stats = ds.statistics || {};
+            document.getElementById('stat-total-requests').textContent = stats.total_requests || 0;
+            document.getElementById('stat-success-rate').textContent = stats.total_requests > 0 ? 
+                ((stats.successful_requests / stats.total_requests) * 100).toFixed(1) + '%' : '0%';
+            document.getElementById('stat-avg-response').textContent = (stats.avg_response_time_ms || 0) + 'ms';
+            document.getElementById('stat-error-rate').textContent = ((stats.error_rate || 0) * 100).toFixed(1) + '%';
+            
+            const hc = ds.health_check_config || {};
+            document.getElementById('hc-enabled').checked = hc.enabled !== false;
+            document.getElementById('hc-interval').value = hc.interval_seconds || 60;
+            document.getElementById('hc-timeout').value = hc.timeout_seconds || 30;
+            document.getElementById('hc-failure-threshold').value = hc.failure_threshold || 3;
+            document.getElementById('hc-success-threshold').value = hc.success_threshold || 2;
+            
+            const hcs = ds.health_check_status || {};
+            document.getElementById('hc-last-check').textContent = formatDate(hcs.last_check_at);
+            document.getElementById('hc-last-success').textContent = formatDate(hcs.last_success_at);
+            document.getElementById('hc-last-failure').textContent = formatDate(hcs.last_failure_at);
+            document.getElementById('hc-consecutive-failures').textContent = hcs.consecutive_failures || 0;
+            document.getElementById('hc-consecutive-successes').textContent = hcs.consecutive_successes || 0;
+            document.getElementById('hc-avg-response').textContent = hcs.avg_response_time_ms ? hcs.avg_response_time_ms + 'ms' : '-';
+            document.getElementById('hc-last-response').textContent = hcs.last_response_time_ms ? hcs.last_response_time_ms + 'ms' : '-';
+            
+            const cb = ds.circuit_breaker_config || {};
+            document.getElementById('cb-enabled').checked = cb.enabled !== false;
+            document.getElementById('cb-failure-threshold').value = cb.failure_threshold || 5;
+            document.getElementById('cb-recovery-timeout').value = cb.recovery_timeout_seconds || 60;
+            document.getElementById('cb-half-open-max').value = cb.half_open_max_calls || 3;
+            
+            const cbs = ds.circuit_breaker_status || {};
+            const stateEl = document.getElementById('cb-state');
+            stateEl.textContent = cbs.state || 'Closed';
+            stateEl.className = `badge ${cbs.state === 'Closed' ? 'badge-success' : cbs.state === 'HalfOpen' ? 'badge-warning' : 'badge-danger'}`;
+            document.getElementById('cb-state-changed-at').textContent = formatDate(cbs.state_changed_at);
+            document.getElementById('cb-failure-count').textContent = cbs.failure_count || 0;
+            document.getElementById('cb-half-open-success-count').textContent = cbs.success_count_in_half_open || 0;
+            
+            const fo = ds.failover_config || {};
+            document.getElementById('fo-enabled').checked = fo.enabled !== false;
+            document.getElementById('fo-role').value = fo.role || 'Primary';
+            document.getElementById('fo-priority').value = fo.priority || 100;
+            document.getElementById('fo-auto-failback').checked = fo.auto_failback !== false;
+            document.getElementById('fo-failback-delay').value = fo.failback_delay_seconds || 300;
+            
+            const fos = ds.failover_status || {};
+            document.getElementById('fo-is-active').textContent = fos.is_active ? '是' : '否';
+            document.getElementById('fo-failed-over-at').textContent = formatDate(fos.failed_over_at);
+            document.getElementById('fo-failed-over-from').textContent = fos.failed_over_from || '-';
+            document.getElementById('fo-failback-scheduled-at').textContent = formatDate(fos.failback_scheduled_at);
+            
+            const ac = ds.alert_config || {};
+            document.getElementById('alert-enabled').checked = ac.enabled !== false;
+            document.getElementById('alert-on-connection-failure').checked = ac.on_connection_failure !== false;
+            document.getElementById('alert-on-data-quality').checked = ac.on_data_quality_degradation !== false;
+            document.getElementById('alert-on-high-latency').checked = ac.on_high_latency !== false;
+            document.getElementById('alert-latency-threshold').value = ac.latency_threshold_ms || 5000;
+            document.getElementById('alert-quality-threshold').value = ac.data_quality_threshold || 0.7;
+            
+            renderValidationRules(ds.validation_rules || []);
+        }
+        
+        function renderValidationRules(rules) {
+            const container = document.getElementById('validation-rules-list');
+            if (!container) return;
+            
+            if (rules.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding: 32px;">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity: 0.5; margin-bottom: 12px;">
+                            <path d="M9 11l3 3L22 4"></path>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                        <p class="text-sm text-gray-400">暂无验证规则</p>
+                        <p class="text-xs text-gray-500 mt-1">点击"添加规则"创建数据验证规则</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = rules.map(rule => `
+                <div class="rule-card">
+                    <div class="rule-card-header">
+                        <div class="rule-card-name">
+                            <span class="status-indicator ${rule.enabled ? 'success' : 'secondary'}"></span>
+                            ${rule.name}
+                            <span class="rule-card-type">${rule.rule_type}</span>
+                            <span class="badge ${rule.severity === 'Critical' ? 'badge-danger' : rule.severity === 'Warning' ? 'badge-warning' : 'badge-secondary'}">${rule.severity}</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary" onclick="editValidationRule('${rule.id}')">编辑</button>
+                            <button class="btn btn-sm btn-danger" onclick="removeValidationRule('${rule.id}')">删除</button>
+                        </div>
+                    </div>
+                    <div class="rule-card-config">
+                        ${JSON.stringify(rule.config, null, 2)}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function refreshStatistics() {
+            if (!currentDatasource || !currentDatasource.statistics) return;
+            
+            const stats = currentDatasource.statistics;
+            
+            document.getElementById('stat-detail-total').textContent = stats.total_requests || 0;
+            document.getElementById('stat-detail-success').textContent = stats.successful_requests || 0;
+            document.getElementById('stat-detail-failed').textContent = stats.failed_requests || 0;
+            document.getElementById('stat-detail-data-points').textContent = stats.total_data_points || 0;
+            
+            document.getElementById('stat-avg-response-time').textContent = (stats.avg_response_time_ms || 0) + 'ms';
+            document.getElementById('stat-min-response-time').textContent = stats.min_response_time_ms === Infinity ? '-' : stats.min_response_time_ms + 'ms';
+            document.getElementById('stat-max-response-time').textContent = stats.max_response_time_ms || '-';
+            document.getElementById('stat-request-rate').textContent = (stats.request_rate_per_minute || 0).toFixed(1) + '/min';
+            
+            const errorRateEl = document.getElementById('stat-error-rate');
+            const errorRate = (stats.error_rate || 0) * 100;
+            errorRateEl.textContent = errorRate.toFixed(1) + '%';
+            errorRateEl.className = `badge ${errorRate > 5 ? 'badge-danger' : errorRate > 1 ? 'badge-warning' : 'badge-success'}`;
+            
+            document.getElementById('stat-started-at').textContent = formatDate(stats.stats_started_at);
+            document.getElementById('stat-last-request').textContent = formatDate(stats.last_request_at);
+            document.getElementById('stat-total-bytes').textContent = formatBytes(stats.total_bytes_received);
+        }
+        
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        async function saveHealthCheckConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('hc-enabled').checked,
+                    interval_seconds: parseInt(document.getElementById('hc-interval').value),
+                    timeout_seconds: parseInt(document.getElementById('hc-timeout').value),
+                    failure_threshold: parseInt(document.getElementById('hc-failure-threshold').value),
+                    success_threshold: parseInt(document.getElementById('hc-success-threshold').value)
+                }
+            };
+            
+            try {
+                await invokeBackend('update_health_check_config', config);
+                showToast('健康检查配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.health_check_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save health check config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function saveCircuitBreakerConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('cb-enabled').checked,
+                    failure_threshold: parseInt(document.getElementById('cb-failure-threshold').value),
+                    recovery_timeout_seconds: parseInt(document.getElementById('cb-recovery-timeout').value),
+                    half_open_max_calls: parseInt(document.getElementById('cb-half-open-max').value)
+                }
+            };
+            
+            try {
+                await invokeBackend('update_circuit_breaker_config', config);
+                showToast('熔断器配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.circuit_breaker_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save circuit breaker config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function resetCircuitBreaker() {
+            if (!selectedDatasourceId) return;
+            
+            if (!confirm('确定要重置熔断器吗？')) return;
+            
+            try {
+                await invokeBackend('reset_circuit_breaker', { datasource_id: selectedDatasourceId });
+                showToast('熔断器已重置', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.circuit_breaker_status = {
+                        state: 'Closed',
+                        state_changed_at: new Date().toISOString(),
+                        failure_count: 0,
+                        success_count_in_half_open: 0
+                    };
+                    renderDatasourceDetail();
+                }
+            } catch (error) {
+                console.error('Failed to reset circuit breaker:', error);
+                showToast('重置失败: ' + error, 'error');
+            }
+        }
+        
+        async function saveFailoverConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('fo-enabled').checked,
+                    role: document.getElementById('fo-role').value,
+                    priority: parseInt(document.getElementById('fo-priority').value),
+                    failover_to: document.getElementById('fo-failover-to').value || null,
+                    auto_failback: document.getElementById('fo-auto-failback').checked,
+                    failback_delay_seconds: parseInt(document.getElementById('fo-failback-delay').value)
+                }
+            };
+            
+            try {
+                await invokeBackend('update_failover_config', config);
+                showToast('故障转移配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.failover_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save failover config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function saveAlertConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('alert-enabled').checked,
+                    on_connection_failure: document.getElementById('alert-on-connection-failure').checked,
+                    on_data_quality_degradation: document.getElementById('alert-on-data-quality').checked,
+                    on_high_latency: document.getElementById('alert-on-high-latency').checked,
+                    latency_threshold_ms: parseInt(document.getElementById('alert-latency-threshold').value),
+                    data_quality_threshold: parseFloat(document.getElementById('alert-quality-threshold').value),
+                    notification_channels: []
+                }
+            };
+            
+            try {
+                await invokeBackend('update_alert_config', config);
+                showToast('告警配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.alert_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save alert config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function resetStatistics() {
+            if (!selectedDatasourceId) return;
+            
+            if (!confirm('确定要重置统计信息吗？此操作不可恢复。')) return;
+            
+            try {
+                await invokeBackend('reset_datasource_statistics', { datasource_id: selectedDatasourceId });
+                showToast('统计信息已重置', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.statistics = getMockStatistics();
+                    currentDatasource.statistics.total_requests = 0;
+                    currentDatasource.statistics.successful_requests = 0;
+                    currentDatasource.statistics.failed_requests = 0;
+                    currentDatasource.statistics.error_rate = 0;
+                    renderDatasourceDetail();
+                }
+            } catch (error) {
+                console.error('Failed to reset statistics:', error);
+                showToast('重置失败: ' + error, 'error');
+            }
+        }
+        
+        function resetDatasourceModal() {
+            document.getElementById('datasource-modal-title').textContent = '新增数据源';
+            document.getElementById('datasource-edit-id').value = '';
+            document.getElementById('datasource-usage').value = 'backtest';
+            document.getElementById('datasource-name').value = '';
+            document.getElementById('custom-name-group').style.display = 'none';
+            document.getElementById('datasource-custom-name').value = '';
+            document.getElementById('datasource-description').value = '';
+            document.getElementById('datasource-config').value = '';
+            document.getElementById('datasource-script').value = '';
+        }
+        
+        function resetValidationRuleModal() {
+            document.getElementById('validation-modal-title').textContent = '添加验证规则';
+            document.getElementById('validation-edit-id').value = '';
+            document.getElementById('validation-rule-name').value = '';
+            document.getElementById('validation-rule-type').value = 'range_check';
+            document.getElementById('validation-severity').value = 'Warning';
+            document.getElementById('validation-enabled').checked = true;
+            document.getElementById('validation-rule-config').value = '';
+        }
+        
+        async function testDatasource(id) {
+            try {
+                const result = await invokeBackend('test_datasource_connection', { id, script: null });
+                
+                if (result && result.success) {
+                    showToast('连接测试成功！', 'success');
+                } else if (result) {
+                    showToast('连接测试失败: ' + result.message, 'error');
+                } else {
+                    showToast('连接测试（模拟）：请在 Tauri 应用中测试', 'info');
+                }
+                
+                loadDatasources(currentDatasourceTab);
+            } catch (error) {
+                console.error('Failed to test datasource:', error);
+                showToast('测试失败: ' + error, 'error');
+            }
+        }
+        
+        function testCurrentDatasource() {
+            if (selectedDatasourceId) {
+                testDatasource(selectedDatasourceId);
+            }
+        }
+        
+        async function editDatasource(id) {
+            try {
+                let datasource = await invokeBackend('get_datasource', { id });
+                if (!datasource) {
+                    datasource = getMockDatasourceDetail(id);
+                }
+                
+                document.getElementById('datasource-modal-title').textContent = '编辑数据源';
+                document.getElementById('datasource-edit-id').value = datasource.id;
+                document.getElementById('datasource-usage').value = datasource.usage_type === 'Backtest' ? 'backtest' : 'live';
+                
+                const nameSelect = document.getElementById('datasource-name');
+                const customGroup = document.getElementById('custom-name-group');
+                const customName = document.getElementById('datasource-custom-name');
+                
+                const defaultNames = ['AkShare', 'Baostock', 'Ashare-stockAnalysis'];
+                if (defaultNames.includes(datasource.name)) {
+                    nameSelect.value = datasource.name;
+                    customGroup.style.display = 'none';
+                } else {
+                    nameSelect.value = 'custom';
+                    customGroup.style.display = 'block';
+                    if (customName) customName.value = datasource.name;
+                }
+                
+                document.getElementById('datasource-description').value = datasource.description || '';
+                document.getElementById('datasource-config').value = datasource.config ? JSON.stringify(datasource.config, null, 2) : '{}';
+                document.getElementById('datasource-script').value = datasource.script || '';
+                
+                openModal('new-datasource');
+            } catch (error) {
+                console.error('Failed to load datasource:', error);
+                showToast('加载数据源失败: ' + error, 'error');
+            }
+        }
+        
+        function editCurrentDatasource() {
+            if (selectedDatasourceId) {
+                editDatasource(selectedDatasourceId);
+            }
+        }
+        
+        async function saveDatasource() {
+            const editId = document.getElementById('datasource-edit-id').value;
+            const usageSelect = document.getElementById('datasource-usage');
+            const nameSelect = document.getElementById('datasource-name');
+            const customName = document.getElementById('datasource-custom-name');
+            const description = document.getElementById('datasource-description').value;
+            const configText = document.getElementById('datasource-config').value;
+            const script = document.getElementById('datasource-script').value;
+            
+            let name = nameSelect.value;
+            if (name === 'custom' && customName) {
+                name = customName.value.trim();
+            }
+            
+            if (!name || name === '') {
+                showToast('请输入数据源名称', 'error');
+                return;
+            }
+            
+            let config = {};
+            try {
+                if (configText.trim()) {
+                    config = JSON.parse(configText);
+                }
+            } catch (e) {
+                showToast('配置参数 JSON 格式错误', 'error');
+                return;
+            }
+            
+            const request = {
+                id: editId ? editId : null,
+                name: name,
+                description: description,
+                usage_type: usageSelect.value === 'backtest' ? 'Backtest' : 'Live',
+                config: config,
+                script: script
+            };
+            
+            try {
+                const result = await invokeBackend('save_datasource', { request });
+                closeModal('new-datasource');
+                loadDatasources(currentDatasourceTab);
+                showToast(editId ? '数据源已更新' : '数据源已创建', 'success');
+            } catch (error) {
+                console.error('Failed to save datasource:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function deleteDatasource(id) {
+            if (!confirm('确定要删除此数据源吗？')) {
+                return;
+            }
+            
+            try {
+                await invokeBackend('delete_datasource', { id });
+                
+                if (selectedDatasourceId === id) {
+                    closeDetailPanel();
+                }
+                
+                loadDatasources(currentDatasourceTab);
+                showToast('数据源已删除', 'success');
+            } catch (error) {
+                console.error('Failed to delete datasource:', error);
+                showToast('删除失败: ' + error, 'error');
+            }
+        }
+        
+        async function testDatasourceConnection() {
+            const editId = document.getElementById('datasource-edit-id').value;
+            const script = document.getElementById('datasource-script').value;
+            
+            if (!script.trim()) {
+                showToast('请先输入或生成 Python 脚本', 'error');
+                return;
+            }
+            
+            if (editId) {
+                try {
+                    const result = await invokeBackend('test_datasource_connection', { id: editId, script });
+                    
+                    if (result && result.success) {
+                        showToast('连接测试成功！', 'success');
+                    } else if (result) {
+                        showToast('连接测试失败: ' + result.message, 'error');
+                    } else {
+                        showToast('连接测试（模拟）', 'info');
+                    }
+                } catch (error) {
+                    console.error('Failed to test connection:', error);
+                    showToast('测试失败: ' + error, 'error');
+                }
+            } else {
+                showToast('请先保存数据源后再测试连接', 'info');
+            }
+        }
+        
+        function setupDatasourceNameListener() {
+            const nameSelect = document.getElementById('datasource-name');
+            const customGroup = document.getElementById('custom-name-group');
+            const customName = document.getElementById('datasource-custom-name');
+            const scriptTextarea = document.getElementById('datasource-script');
+            
+            if (!nameSelect) return;
+            
+            nameSelect.addEventListener('change', function() {
+                const value = this.value;
+                
+                if (value === 'custom') {
+                    customGroup.style.display = 'block';
+                    if (scriptTextarea && scriptTextarea.value === '') {
+                        scriptTextarea.value = `# 自定义数据源连接测试脚本
+try:
+    print('SUCCESS')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`;
+                    }
+                } else {
+                    customGroup.style.display = 'none';
+                    if (value) {
+                        scriptTextarea.value = getDefaultScript(value);
+                    }
+                }
+            });
+        }
+        
+        function generateScript() {
+            const nameSelect = document.getElementById('datasource-name');
+            const scriptTextarea = document.getElementById('datasource-script');
+            const customName = document.getElementById('datasource-custom-name');
+            
+            let name = nameSelect.value;
+            if (name === 'custom' && customName) {
+                name = customName.value || 'Custom';
+            }
+            
+            scriptTextarea.value = getDefaultScript(name);
+        }
+        
+        function uploadScript() {
+            const fileInput = document.getElementById('script-upload');
+            const scriptTextarea = document.getElementById('datasource-script');
+            
+            if (!fileInput || !scriptTextarea) return;
+            
+            fileInput.onchange = function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        scriptTextarea.value = event.target.result;
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            
+            fileInput.click();
+        }
+        
+        function editValidationRule(ruleId) {
+            if (!currentDatasource) return;
+            
+            const rule = currentDatasource.validation_rules.find(r => r.id === ruleId);
+            if (!rule) return;
+            
+            document.getElementById('validation-modal-title').textContent = '编辑验证规则';
+            document.getElementById('validation-edit-id').value = rule.id;
+            document.getElementById('validation-rule-name').value = rule.name;
+            document.getElementById('validation-rule-type').value = rule.rule_type;
+            document.getElementById('validation-severity').value = rule.severity;
+            document.getElementById('validation-enabled').checked = rule.enabled;
+            document.getElementById('validation-rule-config').value = JSON.stringify(rule.config, null, 2);
+            
+            openModal('new-validation-rule');
+        }
+        
+        async function saveValidationRule() {
+            if (!selectedDatasourceId) return;
+            
+            const editId = document.getElementById('validation-edit-id').value;
+            const name = document.getElementById('validation-rule-name').value.trim();
+            const ruleType = document.getElementById('validation-rule-type').value;
+            const severity = document.getElementById('validation-severity').value;
+            const enabled = document.getElementById('validation-enabled').checked;
+            const configText = document.getElementById('validation-rule-config').value;
+            
+            if (!name) {
+                showToast('请输入规则名称', 'error');
+                return;
+            }
+            
+            let config = {};
+            try {
+                if (configText.trim()) {
+                    config = JSON.parse(configText);
+                }
+            } catch (e) {
+                showToast('规则配置 JSON 格式错误', 'error');
+                return;
+            }
+            
+            const rule = {
+                id: editId || crypto.randomUUID(),
+                name: name,
+                rule_type: ruleType,
+                config: config,
+                enabled: enabled,
+                severity: severity
+            };
+            
+            try {
+                const request = {
+                    datasource_id: selectedDatasourceId,
+                    rule: rule
+                };
+                
+                if (editId && currentDatasource) {
+                    const index = currentDatasource.validation_rules.findIndex(r => r.id === editId);
+                    if (index !== -1) {
+                        currentDatasource.validation_rules[index] = rule;
+                    }
+                } else if (currentDatasource) {
+                    currentDatasource.validation_rules.push(rule);
+                }
+                
+                await invokeBackend('add_validation_rule', request);
+                closeModal('new-validation-rule');
+                renderValidationRules(currentDatasource.validation_rules);
+                showToast(editId ? '验证规则已更新' : '验证规则已添加', 'success');
+            } catch (error) {
+                console.error('Failed to save validation rule:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function removeValidationRule(ruleId) {
+            if (!selectedDatasourceId) return;
+            
+            if (!confirm('确定要删除此验证规则吗？')) return;
+            
+            try {
+                const request = {
+                    datasource_id: selectedDatasourceId,
+                    rule_id: ruleId
+                };
+                
+                if (currentDatasource) {
+                    currentDatasource.validation_rules = currentDatasource.validation_rules.filter(r => r.id !== ruleId);
+                }
+                
+                await invokeBackend('remove_validation_rule', request);
+                renderValidationRules(currentDatasource ? currentDatasource.validation_rules : []);
+                showToast('验证规则已删除', 'success');
+            } catch (error) {
+                console.error('Failed to remove validation rule:', error);
+                showToast('删除失败: ' + error, 'error');
+            }
+        }
+        
+        function drawSimpleChart(canvasId, color) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            const container = canvas.parentElement;
+            
+            canvas.width = container.clientWidth - 32;
+            canvas.height = container.clientHeight - 32;
+            
+            const data = [];
+            let value = 100;
+            for (let i = 0; i < 50; i++) {
+                value += (Math.random() - 0.48) * 3;
+                data.push(value);
+            }
+            
+            const min = Math.min(...data);
+            const max = Math.max(...data);
+            const range = max - min || 1;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.2)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = (canvas.height / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
+            gradient.addColorStop(0, color || '#3b82f6');
+            gradient.addColorStop(1, color || '#6366f1');
+            
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            data.forEach((val, i) => {
+                const x = (canvas.width / (data.length - 1)) * i;
+                const y = canvas.height - ((val - min) / range) * (canvas.height - 40) - 20;
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            ctx.stroke();
+            
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.closePath();
+            
+            const areaGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            areaGradient.addColorStop(0, 'rgba(59, 130, 246, 0.2)');
+            areaGradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            ctx.fillStyle = areaGradient;
+            ctx.fill();
+        }
+        
+        function initCharts() {
+            drawSimpleChart('equity-canvas', '#3b82f6');
+        }
+        
+        window.addEventListener('load', () => {
+            initCharts();
+            setupDatasourceNameListener();
+            
+            const datasourceLink = document.querySelector('[data-page="datasources"]');
+            if (datasourceLink) {
+                datasourceLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    navigateTo('datasources');
+                    setTimeout(() => {
+                        loadDatasources('backtest');
+                    }, 100);
+                });
+            }
+        });
+        
+        window.addEventListener('resize', () => {
+            initCharts();
+        });
+    </script>
+</body>
+</html>
