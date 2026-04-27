@@ -1,0 +1,4152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Analysis - 量化回测系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --secondary: #6366f1;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-hover: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+        }
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background-color: var(--bg-card);
+            border-right: 1px solid var(--border-color);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            padding: 20px 0;
+            z-index: 100;
+        }
+        
+        .sidebar-brand {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        
+        .sidebar-brand h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 0;
+        }
+        
+        .sidebar-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .sidebar-nav li {
+            margin: 4px 0;
+        }
+        
+        .sidebar-nav a {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: all 0.2s ease;
+            border-left: 3px solid transparent;
+        }
+        
+        .sidebar-nav a:hover {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+        }
+        
+        .sidebar-nav a.active {
+            background-color: var(--bg-hover);
+            color: var(--primary);
+            border-left-color: var(--primary);
+        }
+        
+        .sidebar-nav svg {
+            width: 20px;
+            height: 20px;
+            margin-right: 12px;
+        }
+        
+        .main-content {
+            margin-left: 250px;
+            padding: 24px;
+            min-height: 100vh;
+        }
+        
+        .page-header {
+            margin-bottom: 24px;
+        }
+        
+        .page-header h2 {
+            font-size: 28px;
+            font-weight: 700;
+            margin: 0 0 8px 0;
+            color: var(--text-primary);
+        }
+        
+        .page-header p {
+            color: var(--text-secondary);
+            margin: 0;
+        }
+        
+        .grid {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .grid-cols-1 {
+            grid-template-columns: 1fr;
+        }
+        
+        .grid-cols-2 {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        
+        .grid-cols-3 {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        
+        .grid-cols-4 {
+            grid-template-columns: repeat(4, 1fr);
+        }
+        
+        .grid-cols-6 {
+            grid-template-columns: repeat(6, 1fr);
+        }
+        
+        .card {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin: 0;
+        }
+        
+        .metric-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .metric-value.positive {
+            color: var(--success);
+        }
+        
+        .metric-value.negative {
+            color: var(--danger);
+        }
+        
+        .metric-change {
+            display: inline-flex;
+            align-items: center;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+        
+        .metric-change.positive {
+            color: var(--success);
+        }
+        
+        .metric-change.negative {
+            color: var(--danger);
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            outline: none;
+            text-decoration: none;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+        
+        .btn-secondary {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        
+        .btn-secondary:hover {
+            background-color: var(--border-color);
+        }
+        
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning);
+            color: var(--bg-dark);
+        }
+        
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+        
+        .form-input:focus {
+            border-color: var(--primary);
+        }
+        
+        .form-input::placeholder {
+            color: var(--text-secondary);
+        }
+        
+        .form-select {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            cursor: pointer;
+        }
+        
+        .form-select:focus {
+            border-color: var(--primary);
+        }
+        
+        .form-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+        
+        .form-textarea {
+            width: 100%;
+            padding: 10px 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+            outline: none;
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .form-textarea:focus {
+            border-color: var(--primary);
+        }
+        
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .table th,
+        .table td {
+            padding: 12px 16px;
+            text-align: left;
+        }
+        
+        .table th {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .table td {
+            font-size: 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .table tr:hover td {
+            background-color: var(--bg-hover);
+        }
+        
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-success {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+        
+        .badge-warning {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+        
+        .badge-danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+        
+        .badge-secondary {
+            background-color: var(--bg-hover);
+            color: var(--text-secondary);
+        }
+        
+        .badge-primary {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--primary);
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: var(--bg-dark);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .flex {
+            display: flex;
+        }
+        
+        .flex-col {
+            flex-direction: column;
+        }
+        
+        .flex-wrap {
+            flex-wrap: wrap;
+        }
+        
+        .items-center {
+            align-items: center;
+        }
+        
+        .items-start {
+            align-items: flex-start;
+        }
+        
+        .justify-between {
+            justify-content: space-between;
+        }
+        
+        .justify-end {
+            justify-content: flex-end;
+        }
+        
+        .gap-2 {
+            gap: 8px;
+        }
+        
+        .gap-4 {
+            gap: 16px;
+        }
+        
+        .mt-2 {
+            margin-top: 8px;
+        }
+        
+        .mt-4 {
+            margin-top: 16px;
+        }
+        
+        .mb-2 {
+            margin-bottom: 8px;
+        }
+        
+        .mb-4 {
+            margin-bottom: 16px;
+        }
+        
+        .p-4 {
+            padding: 16px;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        .text-sm {
+            font-size: 13px;
+        }
+        
+        .text-xs {
+            font-size: 12px;
+        }
+        
+        .w-full {
+            width: 100%;
+        }
+        
+        .chart-container {
+            width: 100%;
+            height: 300px;
+            background-color: var(--bg-dark);
+            border-radius: 8px;
+            padding: 16px;
+        }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+        
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .modal {
+            background-color: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            width: 100%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow: auto;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .modal-header h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        
+        .modal-close:hover {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+        }
+        
+        .modal-body {
+            padding: 20px;
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .loading-spinner {
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        
+        .detail-panel {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-top: 20px;
+        }
+        
+        .detail-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .detail-panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .detail-panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 20px;
+        }
+        
+        .detail-panel-tab {
+            padding: 12px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .detail-panel-tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .detail-panel-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        .detail-panel-content {
+            padding: 20px;
+        }
+        
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        
+        .status-indicator.success {
+            background-color: var(--success);
+        }
+        
+        .status-indicator.warning {
+            background-color: var(--warning);
+        }
+        
+        .status-indicator.danger {
+            background-color: var(--danger);
+        }
+        
+        .status-indicator.secondary {
+            background-color: var(--text-secondary);
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 26px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--bg-hover);
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+        
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .toggle-slider {
+            background-color: var(--primary);
+        }
+        
+        input:checked + .toggle-slider:before {
+            transform: translateX(22px);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-hover));
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .stat-card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        
+        .stat-card-icon.primary {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: var(--primary);
+        }
+        
+        .stat-card-icon.success {
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+        
+        .stat-card-icon.warning {
+            background-color: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+        
+        .stat-card-icon.danger {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+        
+        .stat-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .stat-card-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin: 4px 0 0 0;
+        }
+        
+        .rule-card {
+            background-color: var(--bg-dark);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .rule-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .rule-card-name {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .rule-card-type {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background-color: var(--bg-hover);
+            color: var(--text-secondary);
+        }
+        
+        .rule-card-config {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-family: 'Courier New', monospace;
+            background-color: rgba(0,0,0,0.3);
+            padding: 8px;
+            border-radius: 4px;
+            margin-top: 8px;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 16px 24px;
+            border-radius: 8px;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .toast.success {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .toast.error {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .toast.warning {
+            background-color: var(--warning);
+            color: var(--bg-dark);
+        }
+        
+        .toast.info {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .divider {
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 16px 0;
+        }
+        
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h1>Market Analysis</h1>
+            <p class="text-xs" style="color: var(--text-secondary); margin: 4px 0 0 0;">量化回测系统</p>
+        </div>
+        
+        <ul class="sidebar-nav">
+            <li>
+                <a href="#" class="active" data-page="dashboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                    仪表盘
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="data">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                        <path d="M10 13.111V17"></path>
+                        <path d="M14 10.889V17"></path>
+                        <path d="M18 14.667V17"></path>
+                    </svg>
+                    数据管理
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="datasources">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                    数据源管理
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="strategies">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5"></path>
+                        <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                    策略管理
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="backtests">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12,6 12,12 16,14"></polyline>
+                    </svg>
+                    回测任务
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="results">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    回测结果
+                </a>
+            </li>
+            <li>
+                <a href="#" data-page="settings">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    系统设置
+                </a>
+            </li>
+        </ul>
+    </aside>
+    
+    <main class="main-content">
+        <div id="page-dashboard" class="page">
+            <div class="page-header">
+                <h2>仪表盘</h2>
+                <p>查看系统概览和关键指标</p>
+            </div>
+            
+            <div class="grid grid-cols-4 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">总收益率</span>
+                    </div>
+                    <p class="metric-value positive">+15.23%</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                            <polyline points="17 6 23 6 23 12"></polyline>
+                        </svg>
+                        +2.4% 较上周
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">年化收益率</span>
+                    </div>
+                    <p class="metric-value positive">+12.8%</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                            <polyline points="17 6 23 6 23 12"></polyline>
+                        </svg>
+                        +1.1% 较上周
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">夏普比率</span>
+                    </div>
+                    <p class="metric-value">1.52</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                            <polyline points="17 6 23 6 23 12"></polyline>
+                        </svg>
+                        +0.2 较上周
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">最大回撤</span>
+                    </div>
+                    <p class="metric-value negative">-8.4%</p>
+                    <div class="metric-change positive">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+                            <polyline points="17 18 23 18 23 12"></polyline>
+                        </svg>
+                        改善 2.1%
+                    </div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3">
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <span class="card-title">资金曲线</span>
+                        <select class="form-select" style="width: auto; padding: 6px 12px;">
+                            <option>近30天</option>
+                            <option>近90天</option>
+                            <option>近一年</option>
+                        </select>
+                    </div>
+                    <div class="chart-container" id="equity-chart">
+                        <canvas id="equity-canvas"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">快捷操作</span>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <button class="btn btn-primary" onclick="openModal('new-backtest')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            创建回测
+                        </button>
+                        <button class="btn btn-secondary" onclick="navigateTo('strategies')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                                <path d="M2 17l10 5 10-5"></path>
+                                <path d="M2 12l10 5 10-5"></path>
+                            </svg>
+                            管理策略
+                        </button>
+                        <button class="btn btn-secondary" onclick="navigateTo('data')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                            </svg>
+                            导入数据
+                        </button>
+                    </div>
+                    
+                    <div class="card-header" style="margin-top: 24px;">
+                        <span class="card-title">系统状态</span>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">运行中的回测</span>
+                            <span class="badge badge-success">2 个</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">已保存策略</span>
+                            <span class="badge badge-secondary">8 个</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm">可用数据</span>
+                            <span class="badge badge-secondary">156 个</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="card-title">最近回测</span>
+                    <button class="btn btn-sm btn-secondary" onclick="navigateTo('backtests')">查看全部</button>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>名称</th>
+                            <th>策略</th>
+                            <th>状态</th>
+                            <th>进度</th>
+                            <th>收益率</th>
+                            <th>夏普比率</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-backtests">
+                        <tr>
+                            <td>SMA交叉策略测试</td>
+                            <td>SMA Cross</td>
+                            <td><span class="badge badge-success">已完成</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 120px;">
+                                    <div class="progress-bar-fill" style="width: 100%;"></div>
+                                </div>
+                            </td>
+                            <td><span class="metric-change positive">+15.23%</span></td>
+                            <td>1.52</td>
+                            <td>2024-01-15 14:30</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>动量策略回测</td>
+                            <td>Momentum</td>
+                            <td><span class="badge badge-warning">运行中</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 120px;">
+                                    <div class="progress-bar-fill" style="width: 65%;"></div>
+                                </div>
+                            </td>
+                            <td>-</td>
+                            <td>-</td>
+                            <td>2024-01-15 16:45</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning">暂停</button>
+                                <button class="btn btn-sm btn-danger">停止</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-data" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>数据管理</h2>
+                    <p>管理和查看行情数据</p>
+                </div>
+                <div class="flex gap-2">
+                    <button class="btn btn-secondary" onclick="refreshDataList()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                            <path d="M23 4v6h-6"></path>
+                            <path d="M1 20v-6h6"></path>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        刷新
+                    </button>
+                    <button class="btn btn-primary" onclick="openModal('download-data')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        下载数据
+                    </button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">已下载数据</span>
+                    <div class="flex gap-2">
+                        <input type="text" id="data-search" class="form-input" placeholder="搜索标的代码..." style="width: 200px;" oninput="filterDataList()">
+                        <select id="data-type-filter" class="form-select" style="width: 150px;" onchange="filterDataList()">
+                            <option value="all">全部类型</option>
+                            <option value="Stock">股票</option>
+                            <option value="Fund">基金/ETF</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>代码</th>
+                            <th>类型</th>
+                            <th>可用周期</th>
+                            <th>数据量</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-list-body">
+                        <tr>
+                            <td colspan="5" class="text-center text-sm" style="color: var(--text-secondary);">
+                                <div class="empty-state" style="padding: 40px;">
+                                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity: 0.5; margin-bottom: 12px;">
+                                        <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                                    </svg>
+                                    <p>暂无数据</p>
+                                    <p class="text-xs" style="margin-top: 4px;">点击"下载数据"按钮开始下载</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-strategies" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>策略管理</h2>
+                    <p>管理和编写交易策略</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-strategy')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    创建策略
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-3">
+                <div class="card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-1">SMA Cross</h3>
+                            <p class="text-sm text-gray-400">简单移动平均线交叉策略</p>
+                        </div>
+                        <span class="badge badge-secondary">内置</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex gap-2 mb-2">
+                            <span class="text-xs">参数:</span>
+                            <span class="text-xs text-gray-400">快速周期: 5, 慢速周期: 20</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary">编辑</button>
+                            <button class="btn btn-sm btn-primary">回测</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-1">Momentum</h3>
+                            <p class="text-sm text-gray-400">动量突破策略</p>
+                        </div>
+                        <span class="badge badge-secondary">内置</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex gap-2 mb-2">
+                            <span class="text-xs">参数:</span>
+                            <span class="text-xs text-gray-400">周期: 14, 阈值: 0.05</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary">编辑</button>
+                            <button class="btn btn-sm btn-primary">回测</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-1">Mean Reversion</h3>
+                            <p class="text-sm text-gray-400">均值回归策略</p>
+                        </div>
+                        <span class="badge badge-secondary">内置</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex gap-2 mb-2">
+                            <span class="text-xs">参数:</span>
+                            <span class="text-xs text-gray-400">周期: 20, 标准差: 2.0</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary">编辑</button>
+                            <button class="btn btn-sm btn-primary">回测</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="page-backtests" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>回测任务</h2>
+                    <p>管理和运行回测任务</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-backtest')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    创建回测
+                </button>
+            </div>
+            
+            <div class="card">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>名称</th>
+                            <th>策略</th>
+                            <th>标的</th>
+                            <th>状态</th>
+                            <th>进度</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>SMA交叉策略测试</strong></td>
+                            <td>SMA Cross</td>
+                            <td>AAPL, MSFT</td>
+                            <td><span class="badge badge-success">已完成</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 100px;">
+                                    <div class="progress-bar-fill" style="width: 100%;"></div>
+                                </div>
+                            </td>
+                            <td>2024-01-15 14:30</td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary">查看结果</button>
+                                <button class="btn btn-sm btn-secondary">复制</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>动量策略回测</strong></td>
+                            <td>Momentum</td>
+                            <td>GOOGL</td>
+                            <td><span class="badge badge-warning">运行中</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 100px;">
+                                    <div class="progress-bar-fill" style="width: 65%;"></div>
+                                </div>
+                            </td>
+                            <td>2024-01-15 16:45</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning">暂停</button>
+                                <button class="btn btn-sm btn-danger">停止</button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>均值回归测试</strong></td>
+                            <td>Mean Reversion</td>
+                            <td>TSLA</td>
+                            <td><span class="badge badge-secondary">待运行</span></td>
+                            <td>
+                                <div class="progress-bar" style="width: 100px;">
+                                    <div class="progress-bar-fill" style="width: 0%;"></div>
+                                </div>
+                            </td>
+                            <td>2024-01-15 17:20</td>
+                            <td>
+                                <button class="btn btn-sm btn-success">运行</button>
+                                <button class="btn btn-sm btn-secondary">编辑</button>
+                                <button class="btn btn-sm btn-danger">删除</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-results" class="page hidden">
+            <div class="page-header">
+                <h2>回测结果</h2>
+                <p>查看和分析回测结果</p>
+            </div>
+            
+            <div class="grid grid-cols-4 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">总收益率</span>
+                    </div>
+                    <p class="metric-value positive">+15.23%</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">年化收益率</span>
+                    </div>
+                    <p class="metric-value positive">+12.8%</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">夏普比率</span>
+                    </div>
+                    <p class="metric-value">1.52</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">最大回撤</span>
+                    </div>
+                    <p class="metric-value negative">-8.4%</p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3">
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <span class="card-title">资金曲线</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="result-equity-chart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">回撤曲线</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="drawdown-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="card-title">交易记录</span>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>标的</th>
+                            <th>方向</th>
+                            <th>入场时间</th>
+                            <th>入场价格</th>
+                            <th>出场时间</th>
+                            <th>出场价格</th>
+                            <th>盈亏</th>
+                            <th>盈亏%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>AAPL</strong></td>
+                            <td><span class="badge badge-success">做多</span></td>
+                            <td>2024-01-02 09:30</td>
+                            <td>$185.20</td>
+                            <td>2024-01-05 15:00</td>
+                            <td>$192.45</td>
+                            <td><span class="metric-change positive">+$725.00</span></td>
+                            <td><span class="metric-change positive">+3.91%</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>MSFT</strong></td>
+                            <td><span class="badge badge-danger">做空</span></td>
+                            <td>2024-01-03 10:15</td>
+                            <td>$375.80</td>
+                            <td>2024-01-08 11:30</td>
+                            <td>$368.25</td>
+                            <td><span class="metric-change positive">+$377.50</span></td>
+                            <td><span class="metric-change positive">+2.01%</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="page-datasources" class="page hidden">
+            <div class="page-header flex justify-between items-center">
+                <div>
+                    <h2>数据源管理</h2>
+                    <p>管理回测和实盘数据源配置</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('new-datasource')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    新增数据源
+                </button>
+            </div>
+            
+            <div class="tabs" id="datasource-tabs">
+                <div class="tab active" onclick="switchDatasourceTab('backtest')" data-tab="backtest">回测数据源</div>
+                <div class="tab" onclick="switchDatasourceTab('live')" data-tab="live">实盘数据源</div>
+            </div>
+            
+            <div id="datasource-tab-backtest" class="datasource-tab-content">
+                <div class="card">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>状态</th>
+                                <th>名称</th>
+                                <th>角色</th>
+                                <th>健康状态</th>
+                                <th>数据质量</th>
+                                <th>错误率</th>
+                                <th>最后测试</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="backtest-datasources">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="datasource-tab-live" class="datasource-tab-content hidden">
+                <div class="card">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        </svg>
+                        <p>暂无实盘数据源</p>
+                        <p class="text-sm text-gray-400 mt-2">点击"新增数据源"按钮添加实盘数据源</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="datasource-detail-panel" class="detail-panel hidden">
+                <div class="detail-panel-header">
+                    <div class="detail-panel-title">
+                        <span id="detail-datasource-name">-</span>
+                        <span id="detail-datasource-role" class="badge badge-secondary">-</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="btn btn-sm btn-secondary" onclick="testCurrentDatasource()">测试连接</button>
+                        <button class="btn btn-sm btn-secondary" onclick="editCurrentDatasource()">编辑</button>
+                        <button class="btn btn-sm btn-danger" onclick="closeDetailPanel()">关闭</button>
+                    </div>
+                </div>
+                
+                <div class="detail-panel-tabs">
+                    <div class="detail-panel-tab active" onclick="switchDetailTab('overview')">概览</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('health-check')">健康检查</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('circuit-breaker')">熔断器</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('failover')">故障转移</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('alert')">告警配置</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('statistics')">统计信息</div>
+                    <div class="detail-panel-tab" onclick="switchDetailTab('validation')">验证规则</div>
+                </div>
+                
+                <div id="detail-tab-overview" class="detail-panel-content">
+                    <div class="grid grid-cols-4 mb-4">
+                        <div class="stat-card">
+                            <div class="stat-card-icon primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12,6 12,12 16,14"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-total-requests">0</p>
+                            <p class="stat-card-label">总请求数</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon success">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22,4 12,14.01 9,11.01"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-success-rate">0%</p>
+                            <p class="stat-card-label">成功率</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon warning">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-avg-response">0ms</p>
+                            <p class="stat-card-label">平均响应时间</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon danger">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26 12,2"></polygon>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-error-rate">0%</p>
+                            <p class="stat-card-label">错误率</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">基本信息</div>
+                            <div class="form-group">
+                                <label class="form-label">数据源类型</label>
+                                <p class="text-sm" id="detail-source-type">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">描述</label>
+                                <p class="text-sm" id="detail-description">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">创建时间</label>
+                                <p class="text-sm" id="detail-created-at">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">状态信息</div>
+                            <div class="form-group">
+                                <label class="form-label">连接状态</label>
+                                <p class="text-sm" id="detail-status">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">健康状态</label>
+                                <p class="text-sm" id="detail-health-status">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最后测试时间</label>
+                                <p class="text-sm" id="detail-last-test">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-health-check" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">健康检查配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用健康检查</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="hc-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">检查间隔 (秒)</label>
+                                <input type="number" class="form-input" id="hc-interval" value="60" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">超时时间 (秒)</label>
+                                <input type="number" class="form-input" id="hc-timeout" value="30" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败阈值</label>
+                                <input type="number" class="form-input" id="hc-failure-threshold" value="3" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">成功阈值</label>
+                                <input type="number" class="form-input" id="hc-success-threshold" value="2" min="1">
+                            </div>
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveHealthCheckConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">健康检查状态</div>
+                            <div class="form-group">
+                                <label class="form-label">上次检查时间</label>
+                                <p class="text-sm" id="hc-last-check">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次成功时间</label>
+                                <p class="text-sm" id="hc-last-success">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次失败时间</label>
+                                <p class="text-sm" id="hc-last-failure">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">连续失败次数</label>
+                                <p class="text-sm" id="hc-consecutive-failures">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">连续成功次数</label>
+                                <p class="text-sm" id="hc-consecutive-successes">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">平均响应时间</label>
+                                <p class="text-sm" id="hc-avg-response">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">上次响应时间</label>
+                                <p class="text-sm" id="hc-last-response">-</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-circuit-breaker" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">熔断器配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用熔断器</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="cb-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败阈值</label>
+                                <input type="number" class="form-input" id="cb-failure-threshold" value="5" min="1">
+                                <p class="text-xs text-gray-400 mt-1">连续失败次数达到此值时熔断</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">恢复超时 (秒)</label>
+                                <input type="number" class="form-input" id="cb-recovery-timeout" value="60" min="1">
+                                <p class="text-xs text-gray-400 mt-1">熔断后等待此时间再尝试半开状态</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">半开状态最大调用数</label>
+                                <input type="number" class="form-input" id="cb-half-open-max" value="3" min="1">
+                                <p class="text-xs text-gray-400 mt-1">半开状态下允许的最大调用次数</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button class="btn btn-primary" onclick="saveCircuitBreakerConfig()">保存配置</button>
+                                <button class="btn btn-danger" onclick="resetCircuitBreaker()">重置熔断器</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">熔断器状态</div>
+                            <div class="form-group">
+                                <label class="form-label">当前状态</label>
+                                <p class="text-sm">
+                                    <span id="cb-state" class="badge badge-secondary">Closed</span>
+                                </p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">状态变更时间</label>
+                                <p class="text-sm" id="cb-state-changed-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">失败计数</label>
+                                <p class="text-sm" id="cb-failure-count">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">半开状态成功计数</label>
+                                <p class="text-sm" id="cb-half-open-success-count">-</p>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">状态说明</div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator success"></span>
+                                    <span class="text-sm">Closed: 正常运行</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator warning"></span>
+                                    <span class="text-sm">HalfOpen: 尝试恢复</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="status-indicator danger"></span>
+                                    <span class="text-sm">Open: 已熔断</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-failover" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">故障转移配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用故障转移</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="fo-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">角色</label>
+                                <select class="form-select" id="fo-role">
+                                    <option value="Primary">Primary - 主数据源</option>
+                                    <option value="Secondary">Secondary - 备用数据源</option>
+                                    <option value="Fallback">Fallback - 降级数据源</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">优先级</label>
+                                <input type="number" class="form-input" id="fo-priority" value="100" min="1" max="1000">
+                                <p class="text-xs text-gray-400 mt-1">数值越高优先级越高 (1-1000)</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">故障转移目标</label>
+                                <select class="form-select" id="fo-failover-to">
+                                    <option value="">自动选择</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">自动回切</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="fo-auto-failback">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <p class="text-xs text-gray-400 mt-1">主数据源恢复后自动切换回</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">回切延迟 (秒)</label>
+                                <input type="number" class="form-input" id="fo-failback-delay" value="300" min="0">
+                                <p class="text-xs text-gray-400 mt-1">主数据源恢复后等待此时间再回切</p>
+                            </div>
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveFailoverConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">故障转移状态</div>
+                            <div class="form-group">
+                                <label class="form-label">是否活跃</label>
+                                <p class="text-sm" id="fo-is-active">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">故障转移时间</label>
+                                <p class="text-sm" id="fo-failed-over-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">从哪个数据源转移</label>
+                                <p class="text-sm" id="fo-failed-over-from">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">计划回切时间</label>
+                                <p class="text-sm" id="fo-failback-scheduled-at">-</p>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">角色说明</div>
+                            <div class="flex flex-col gap-3">
+                                <div>
+                                    <span class="badge badge-primary">Primary</span>
+                                    <p class="text-xs text-gray-400 mt-1">主要数据源，优先使用</p>
+                                </div>
+                                <div>
+                                    <span class="badge badge-warning">Secondary</span>
+                                    <p class="text-xs text-gray-400 mt-1">备用数据源，Primary失败时使用</p>
+                                </div>
+                                <div>
+                                    <span class="badge badge-secondary">Fallback</span>
+                                    <p class="text-xs text-gray-400 mt-1">降级数据源，最后备选</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-alert" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">告警配置</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">启用告警</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-enabled">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">告警触发条件</div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">连接失败</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-connection-failure">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">数据质量下降</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-data-quality">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="flex justify-between items-center">
+                                    <label class="form-label" style="margin-bottom: 0;">高延迟</label>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="alert-on-high-latency">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">阈值设置</div>
+                            <div class="form-group">
+                                <label class="form-label">延迟阈值 (毫秒)</label>
+                                <input type="number" class="form-input" id="alert-latency-threshold" value="5000" min="100">
+                                <p class="text-xs text-gray-400 mt-1">响应时间超过此值触发高延迟告警</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">数据质量阈值</label>
+                                <input type="number" class="form-input" id="alert-quality-threshold" value="0.7" min="0" max="1" step="0.1">
+                                <p class="text-xs text-gray-400 mt-1">数据质量低于此值触发告警 (0-1)</p>
+                            </div>
+                            
+                            <div class="flex justify-end">
+                                <button class="btn btn-primary" onclick="saveAlertConfig()">保存配置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">通知渠道</div>
+                            <div class="form-group">
+                                <label class="form-label">已配置的渠道</label>
+                                <div id="alert-channels" class="flex flex-wrap gap-2">
+                                    <span class="badge badge-secondary">暂无配置</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">添加渠道</label>
+                                <div class="flex gap-2">
+                                    <select class="form-select" id="alert-channel-type" style="flex: 1;">
+                                        <option value="email">Email</option>
+                                        <option value="webhook">Webhook</option>
+                                        <option value="slack">Slack</option>
+                                        <option value="dingtalk">钉钉</option>
+                                        <option value="wechat">企业微信</option>
+                                    </select>
+                                    <button class="btn btn-secondary">添加</button>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <div class="section-title">告警级别说明</div>
+                            <div class="flex flex-col gap-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-secondary">Info</span>
+                                    <span class="text-sm">信息级别</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-warning">Warning</span>
+                                    <span class="text-sm">警告级别</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-danger">Critical</span>
+                                    <span class="text-sm">严重级别</span>
+                                </div>
+                            </div>
+                            
+                            <div class="divider"></div>
+                            
+                            <button class="btn btn-secondary w-full" onclick="navigateTo('settings')">
+                                前往系统设置配置通知渠道
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-statistics" class="detail-panel-content hidden">
+                    <div class="grid grid-cols-4 mb-4">
+                        <div class="stat-card">
+                            <div class="stat-card-icon primary">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polyline points="12,6 12,12 16,14"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-total">0</p>
+                            <p class="stat-card-label">总请求数</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon success">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                    <polyline points="22,4 12,14.01 9,11.01"></polyline>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-success">0</p>
+                            <p class="stat-card-label">成功请求</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon danger">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-failed">0</p>
+                            <p class="stat-card-label">失败请求</p>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-icon warning">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+                                </svg>
+                            </div>
+                            <p class="stat-card-value" id="stat-detail-data-points">0</p>
+                            <p class="stat-card-label">数据点数</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="card">
+                            <div class="section-title">响应时间统计</div>
+                            <div class="form-group">
+                                <label class="form-label">平均响应时间</label>
+                                <p class="text-sm" id="stat-avg-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最小响应时间</label>
+                                <p class="text-sm" id="stat-min-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最大响应时间</label>
+                                <p class="text-sm" id="stat-max-response-time">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">请求速率</label>
+                                <p class="text-sm" id="stat-request-rate">-</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="section-title">错误统计</div>
+                            <div class="form-group">
+                                <label class="form-label">错误率</label>
+                                <p class="text-sm">
+                                    <span id="stat-error-rate" class="badge badge-success">0%</span>
+                                </p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">统计开始时间</label>
+                                <p class="text-sm" id="stat-started-at">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">最后请求时间</label>
+                                <p class="text-sm" id="stat-last-request">-</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">总接收字节</label>
+                                <p class="text-sm" id="stat-total-bytes">-</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <span class="card-title">操作</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-secondary" onclick="refreshStatistics()">刷新统计</button>
+                            <button class="btn btn-danger" onclick="resetStatistics()">重置统计</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-tab-validation" class="detail-panel-content hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">数据验证规则</span>
+                            <button class="btn btn-sm btn-primary" onclick="openModal('new-validation-rule')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                添加规则
+                            </button>
+                        </div>
+                        
+                        <div id="validation-rules-list">
+                            <div class="empty-state" style="padding: 32px;">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity: 0.5; margin-bottom: 12px;">
+                                    <path d="M9 11l3 3L22 4"></path>
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                </svg>
+                                <p class="text-sm text-gray-400">暂无验证规则</p>
+                                <p class="text-xs text-gray-500 mt-1">点击"添加规则"创建数据验证规则</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mt-4">
+                        <div class="section-title">规则类型说明</div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <span class="badge badge-primary">range_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数值是否在指定范围内</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">null_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查是否存在空值</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">duplicate_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查是否存在重复数据</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">schema_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数据结构是否符合预期</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">format_check</span>
+                                <p class="text-xs text-gray-400 mt-1">检查数据格式是否正确</p>
+                            </div>
+                            <div>
+                                <span class="badge badge-primary">custom_script</span>
+                                <p class="text-xs text-gray-400 mt-1">执行自定义验证脚本</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="page-settings" class="page hidden">
+            <div class="page-header">
+                <h2>系统设置</h2>
+                <p>配置系统参数</p>
+            </div>
+            
+            <div class="grid grid-cols-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">回测设置</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">默认初始资金</label>
+                        <input type="number" class="form-input" value="1000000" step="10000">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">默认手续费率</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">默认滑点</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">最大并发回测数</label>
+                        <input type="number" class="form-input" value="4" step="1">
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">存储设置</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">数据存储路径</label>
+                        <input type="text" class="form-input" value="%APPDATA%/market-analysis/data">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">内存缓存大小 (MB)</label>
+                        <input type="number" class="form-input" value="1024" step="128">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">GPU 加速</label>
+                        <select class="form-select">
+                            <option>自动检测</option>
+                            <option>启用</option>
+                            <option>禁用</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="card-title">系统信息</span>
+                </div>
+                <div class="grid grid-cols-4">
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">系统版本</p>
+                        <p class="font-semibold">0.1.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">Rust 版本</p>
+                        <p class="font-semibold">1.75.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">Tauri 版本</p>
+                        <p class="font-semibold">2.0.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-400 mb-1">Arrow 版本</p>
+                        <p class="font-semibold">51.0.0</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex justify-end mt-4">
+                <button class="btn btn-secondary" style="margin-right: 12px;">重置默认</button>
+                <button class="btn btn-primary">保存设置</button>
+            </div>
+        </div>
+    </main>
+    
+    <div id="modal-new-datasource" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3 id="datasource-modal-title">新增数据源</h3>
+                <button class="modal-close" onclick="closeModal('new-datasource')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="datasource-edit-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">数据源类型</label>
+                        <select class="form-select" id="datasource-usage">
+                            <option value="backtest">回测数据源</option>
+                            <option value="live">实盘数据源</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">数据源名称</label>
+                        <select class="form-select" id="datasource-name">
+                            <option value="">选择或自定义</option>
+                            <option value="AkShare">AkShare</option>
+                            <option value="Baostock">Baostock</option>
+                            <option value="Ashare-stockAnalysis">Ashare-stockAnalysis</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group" id="custom-name-group" style="display: none;">
+                    <label class="form-label">自定义名称</label>
+                    <input type="text" class="form-input" id="datasource-custom-name" placeholder="输入自定义数据源名称">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">描述</label>
+                    <input type="text" class="form-input" id="datasource-description" placeholder="简要描述数据源">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">配置参数 (JSON)</label>
+                    <textarea class="form-textarea" id="datasource-config" style="height: 100px;" placeholder='{"api_key": "your_key", "timeout": 30}'></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Python 连接脚本</label>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm text-gray-400">用于测试数据源连接是否正常</span>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary" onclick="generateScript()">自动生成</button>
+                            <button class="btn btn-sm btn-secondary" onclick="uploadScript()">上传文件</button>
+                        </div>
+                    </div>
+                    <textarea class="form-textarea" id="datasource-script" style="height: 200px;" placeholder="# 在此编写 Python 连接测试脚本
+# 脚本需要输出 'SUCCESS' 表示连接成功
+# 输出其他内容表示连接失败"></textarea>
+                    <input type="file" id="script-upload" accept=".py" style="display: none;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-datasource')">取消</button>
+                <button class="btn btn-primary" onclick="testDatasourceConnection()">测试连接</button>
+                <button class="btn btn-success" onclick="saveDatasource()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-new-backtest" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>创建新回测</h3>
+                <button class="modal-close" onclick="closeModal('new-backtest')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">回测名称</label>
+                    <input type="text" class="form-input" placeholder="输入回测名称">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">选择策略</label>
+                    <select class="form-select">
+                        <option value="">请选择策略</option>
+                        <option value="sma">SMA Cross - 简单移动平均线交叉</option>
+                        <option value="momentum">Momentum - 动量突破</option>
+                        <option value="mean">Mean Reversion - 均值回归</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">选择标的</label>
+                    <select class="form-select" multiple style="height: 120px;">
+                        <option>AAPL - Apple Inc.</option>
+                        <option>MSFT - Microsoft Corporation</option>
+                        <option>GOOGL - Alphabet Inc.</option>
+                        <option>TSLA - Tesla Inc.</option>
+                        <option>NVDA - NVIDIA Corporation</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">开始日期</label>
+                        <input type="date" class="form-input" value="2023-01-01">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">结束日期</label>
+                        <input type="date" class="form-input" value="2024-01-01">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">初始资金</label>
+                        <input type="number" class="form-input" value="1000000" step="10000">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">时间周期</label>
+                        <select class="form-select">
+                            <option>1分钟</option>
+                            <option>5分钟</option>
+                            <option>15分钟</option>
+                            <option>1小时</option>
+                            <option selected>日线</option>
+                            <option>周线</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">手续费率</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">滑点</label>
+                        <input type="number" class="form-input" value="0.0001" step="0.0001">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-backtest')">取消</button>
+                <button class="btn btn-primary" onclick="createBacktest()">创建并运行</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-new-strategy" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 800px;">
+            <div class="modal-header">
+                <h3>创建新策略</h3>
+                <button class="modal-close" onclick="closeModal('new-strategy')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">策略名称</label>
+                        <input type="text" class="form-input" placeholder="输入策略名称">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">编程语言</label>
+                        <select class="form-select">
+                            <option value="rust">Rust</option>
+                            <option value="python">Python</option>
+                            <option value="javascript">JavaScript</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">策略描述</label>
+                    <input type="text" class="form-input" placeholder="简要描述策略逻辑">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">策略代码</label>
+                    <textarea class="form-textarea" style="height: 300px;" placeholder="// 在此编写策略代码"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-strategy')">取消</button>
+                <button class="btn btn-primary" onclick="saveStrategy()">保存策略</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-new-validation-rule" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 id="validation-modal-title">添加验证规则</h3>
+                <button class="modal-close" onclick="closeModal('new-validation-rule')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="validation-edit-id">
+                <div class="form-group">
+                    <label class="form-label">规则名称</label>
+                    <input type="text" class="form-input" id="validation-rule-name" placeholder="输入规则名称">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">规则类型</label>
+                        <select class="form-select" id="validation-rule-type">
+                            <option value="range_check">range_check - 范围检查</option>
+                            <option value="null_check">null_check - 空值检查</option>
+                            <option value="duplicate_check">duplicate_check - 重复检查</option>
+                            <option value="schema_check">schema_check - 结构检查</option>
+                            <option value="format_check">format_check - 格式检查</option>
+                            <option value="custom_script">custom_script - 自定义脚本</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">严重级别</label>
+                        <select class="form-select" id="validation-severity">
+                            <option value="Info">Info - 信息</option>
+                            <option value="Warning">Warning - 警告</option>
+                            <option value="Critical">Critical - 严重</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="flex justify-between items-center">
+                        <label class="form-label" style="margin-bottom: 0;">启用规则</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="validation-enabled" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">规则配置 (JSON)</label>
+                    <textarea class="form-textarea" id="validation-rule-config" style="height: 120px;" placeholder='{"field": "price", "min": 0, "max": 1000000}'></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('new-validation-rule')">取消</button>
+                <button class="btn btn-primary" onclick="saveValidationRule()">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="modal-download-data" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>下载K线数据</h3>
+                <button class="modal-close" onclick="closeModal('download-data')">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">数据源</label>
+                    <select class="form-select" id="download-datasource">
+                        <option value="baostock">Baostock (推荐，稳定可用)</option>
+                        <option value="akshare">AkShare</option>
+                        <option value="ashare">Ashare (新浪数据源)</option>
+                    </select>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">标的代码</label>
+                        <input type="text" class="form-input" id="download-symbol" placeholder="例如: 300059 或 511380" value="300059">
+                        <p class="text-xs" style="color: var(--text-secondary); margin-top: 4px;">
+                            股票: 6位代码 (如300059)，基金: 6位代码 (如511380)
+                        </p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">快捷选择</label>
+                        <div class="flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="setSymbol('300059')">东方财富</button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="setSymbol('511380')">国债ETF</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">K线周期</label>
+                    <div class="grid grid-cols-6 gap-2">
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-1min" checked>
+                            <span class="text-sm">1分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-5min" checked>
+                            <span class="text-sm">5分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-15min" checked>
+                            <span class="text-sm">15分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-30min" checked>
+                            <span class="text-sm">30分钟</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-1h" checked>
+                            <span class="text-sm">1小时</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" class="form-checkbox" id="interval-1d" checked>
+                            <span class="text-sm">日线</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">开始日期 (可选)</label>
+                        <input type="date" class="form-input" id="download-start-date">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">结束日期 (可选)</label>
+                        <input type="date" class="form-input" id="download-end-date">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">下载进度</label>
+                    <div id="download-progress-container" class="hidden">
+                        <div class="progress-bar" style="margin-bottom: 8px;">
+                            <div class="progress-bar-fill" id="download-progress-bar" style="width: 0%;"></div>
+                        </div>
+                        <p class="text-sm" id="download-status" style="color: var(--text-secondary);">准备中...</p>
+                    </div>
+                    <div id="download-result" class="hidden">
+                        <div class="p-4" style="background-color: var(--bg-dark); border-radius: 8px;">
+                            <p id="download-result-text" class="text-sm"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('download-data')" id="download-cancel-btn">取消</button>
+                <button class="btn btn-primary" onclick="startDownload()" id="download-start-btn">开始下载</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentDatasourceTab = 'backtest';
+        let currentDetailTab = 'overview';
+        let selectedDatasourceId = null;
+        let currentDatasource = null;
+        let currentDatasources = [];
+        
+        function navigateTo(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById('page-' + page).classList.remove('hidden');
+            
+            document.querySelectorAll('.sidebar-nav a').forEach(a => {
+                a.classList.remove('active');
+                if (a.dataset.page === page) {
+                    a.classList.add('active');
+                }
+            });
+        }
+        
+        document.querySelectorAll('.sidebar-nav a').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigateTo(link.dataset.page);
+            });
+        });
+        
+        function openModal(modalId, skipReset = false) {
+            if (!skipReset) {
+                if (modalId === 'new-datasource') {
+                    resetDatasourceModal();
+                }
+                if (modalId === 'new-validation-rule') {
+                    resetValidationRuleModal();
+                }
+            }
+            document.getElementById('modal-' + modalId).classList.remove('hidden');
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById('modal-' + modalId).classList.add('hidden');
+        }
+        
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) {
+                    overlay.classList.add('hidden');
+                }
+            });
+        });
+        
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+        
+        function createBacktest() {
+            closeModal('new-backtest');
+            showToast('回测任务已创建并开始运行！', 'success');
+        }
+        
+        function saveStrategy() {
+            closeModal('new-strategy');
+            showToast('策略已保存！', 'success');
+        }
+        
+        function generateData() {
+            showToast('模拟数据生成中...', 'info');
+        }
+        
+        function importData() {
+            showToast('选择要导入的数据文件', 'info');
+        }
+        
+        let storedSymbolsData = [];
+        
+        function setSymbol(symbol) {
+            document.getElementById('download-symbol').value = symbol;
+        }
+        
+        async function refreshDataList() {
+            try {
+                const symbols = await invokeBackend('get_stored_symbols', {});
+                storedSymbolsData = symbols || [];
+                renderDataList();
+            } catch (error) {
+                console.error('Failed to refresh data list:', error);
+                storedSymbolsData = [];
+                renderDataList();
+            }
+        }
+        
+        function filterDataList() {
+            renderDataList();
+        }
+        
+        function renderDataList() {
+            const tbody = document.getElementById('data-list-body');
+            if (!tbody) return;
+            
+            const searchText = document.getElementById('data-search')?.value?.toLowerCase() || '';
+            const typeFilter = document.getElementById('data-type-filter')?.value || 'all';
+            
+            let filteredData = storedSymbolsData || [];
+            
+            if (searchText) {
+                filteredData = filteredData.filter(s => 
+                    s.symbol.toLowerCase().includes(searchText)
+                );
+            }
+            
+            if (typeFilter !== 'all') {
+                filteredData = filteredData.filter(s => 
+                    s.instrument_type === typeFilter
+                );
+            }
+            
+            if (filteredData.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-sm" style="color: var(--text-secondary);">
+                            <div class="empty-state" style="padding: 40px;">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity: 0.5; margin-bottom: 12px;">
+                                    <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                                </svg>
+                                <p>${storedSymbolsData.length === 0 ? '暂无数据' : '未找到匹配的数据'}</p>
+                                <p class="text-xs" style="margin-top: 4px;">点击"下载数据"按钮开始下载</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = filteredData.map(symbol => `
+                <tr>
+                    <td><strong>${symbol.symbol}</strong></td>
+                    <td>
+                        <span class="badge ${symbol.instrument_type === 'Fund' ? 'badge-primary' : 'badge-secondary'}">
+                            ${symbol.instrument_type === 'Fund' ? '基金/ETF' : '股票'}
+                        </span>
+                    </td>
+                    <td>
+                        ${(symbol.intervals || []).map(interval => `
+                            <span class="badge badge-secondary" style="margin-right: 4px; margin-bottom: 2px; display: inline-block;">
+                                ${interval}
+                            </span>
+                        `).join('')}
+                    </td>
+                    <td>${formatNumber(symbol.total_records || 0)} 条</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick="viewSymbolData('${symbol.symbol}')">查看</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toString();
+        }
+        
+        function viewSymbolData(symbol) {
+            showToast('查看数据功能开发中', 'info');
+        }
+        
+        let isDownloading = false;
+        
+        async function startDownload() {
+            if (isDownloading) return;
+            
+            const datasource = document.getElementById('download-datasource').value;
+            const symbol = document.getElementById('download-symbol').value.trim();
+            
+            if (!symbol) {
+                showToast('请输入标的代码', 'error');
+                return;
+            }
+            
+            const intervals = [];
+            if (document.getElementById('interval-1min').checked) intervals.push('1min');
+            if (document.getElementById('interval-5min').checked) intervals.push('5min');
+            if (document.getElementById('interval-15min').checked) intervals.push('15min');
+            if (document.getElementById('interval-30min').checked) intervals.push('30min');
+            if (document.getElementById('interval-1h').checked) intervals.push('1h');
+            if (document.getElementById('interval-1d').checked) intervals.push('1d');
+            
+            if (intervals.length === 0) {
+                showToast('请至少选择一个K线周期', 'error');
+                return;
+            }
+            
+            const startDate = document.getElementById('download-start-date').value || null;
+            const endDate = document.getElementById('download-end-date').value || null;
+            
+            isDownloading = true;
+            
+            document.getElementById('download-start-btn').disabled = true;
+            document.getElementById('download-cancel-btn').disabled = true;
+            document.getElementById('download-progress-container').classList.remove('hidden');
+            document.getElementById('download-result').classList.add('hidden');
+            
+            const progressBar = document.getElementById('download-progress-bar');
+            const statusText = document.getElementById('download-status');
+            const resultText = document.getElementById('download-result-text');
+            
+            let results = [];
+            let successCount = 0;
+            let failCount = 0;
+            
+            for (let i = 0; i < intervals.length; i++) {
+                const interval = intervals[i];
+                const progress = ((i) / intervals.length) * 100;
+                progressBar.style.width = progress + '%';
+                statusText.textContent = `正在下载 ${symbol} 的 ${interval} 数据... (${i + 1}/${intervals.length})`;
+                
+                try {
+                    const request = {
+                        datasource: datasource,
+                        symbol: symbol,
+                        interval: interval,
+                        start_date: startDate,
+                        end_date: endDate
+                    };
+                    
+                    const result = await invokeBackend('download_and_store_klines', { request });
+                    
+                    if (result && result.success) {
+                        successCount++;
+                        results.push(`${interval}: 成功，${result.count || 0} 条数据`);
+                    } else {
+                        failCount++;
+                        results.push(`${interval}: 失败 - ${result?.message || '未知错误'}`);
+                    }
+                    
+                } catch (error) {
+                    failCount++;
+                    results.push(`${interval}: 异常 - ${error.message}`);
+                }
+                
+                await sleep(500);
+            }
+            
+            progressBar.style.width = '100%';
+            statusText.textContent = `下载完成: ${successCount} 成功, ${failCount} 失败`;
+            
+            document.getElementById('download-result').classList.remove('hidden');
+            resultText.innerHTML = results.map(r => {
+                if (r.includes('成功')) {
+                    return `<div style="color: var(--success); margin-bottom: 4px;">✓ ${r}</div>`;
+                } else {
+                    return `<div style="color: var(--danger); margin-bottom: 4px;">✗ ${r}</div>`;
+                }
+            }).join('');
+            
+            document.getElementById('download-start-btn').disabled = false;
+            document.getElementById('download-cancel-btn').disabled = false;
+            isDownloading = false;
+            
+            if (successCount > 0) {
+                showToast(`下载完成: ${successCount} 个周期成功`, 'success');
+                refreshDataList();
+            } else {
+                showToast('下载全部失败，请检查网络和数据源', 'error');
+            }
+        }
+        
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        async function invokeBackend(command, params) {
+            try {
+                if (typeof window.__TAURI_INTERNALS__ !== 'undefined' || 
+                    typeof window.__TAURI__ !== 'undefined') {
+                    let invoke;
+                    try {
+                        const module = await import('@tauri-apps/api/core');
+                        invoke = module.invoke;
+                    } catch (importError) {
+                        if (window.__TAURI__ && window.__TAURI__.invoke) {
+                            invoke = window.__TAURI__.invoke;
+                        } else {
+                            console.warn(`Module import failed, trying window.invoke: ${importError.message}`);
+                            if (window.invoke) {
+                                invoke = window.invoke;
+                            } else {
+                                throw importError;
+                            }
+                        }
+                    }
+                    return await invoke(command, params);
+                }
+            } catch (error) {
+                console.warn(`Tauri invoke failed, using mock data: ${error.message}`);
+            }
+            
+            console.log(`[Mock] Invoke: ${command}`, params);
+            return getMockData(command, params);
+        }
+        
+        function getMockData(command, params) {
+            switch (command) {
+                case 'get_datasource_list':
+                    return getMockDatasources();
+                case 'get_datasource':
+                    return getMockDatasourceDetail(params.id);
+                case 'get_datasource_statistics':
+                    return getMockStatistics();
+                default:
+                    return null;
+            }
+        }
+        
+        function getMockDatasources() {
+            return [
+                {
+                    id: '11111111-1111-1111-1111-111111111111',
+                    name: 'AkShare',
+                    description: '开源财经数据接口库',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    health_status: 'Healthy',
+                    data_quality_score: 0.95,
+                    error_rate: 0.0,
+                    role: 'Primary',
+                    priority: 100,
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                },
+                {
+                    id: '22222222-2222-2222-2222-222222222222',
+                    name: 'Baostock',
+                    description: '证券宝股票数据接口',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    health_status: 'Healthy',
+                    data_quality_score: 0.88,
+                    error_rate: 0.02,
+                    role: 'Secondary',
+                    priority: 90,
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                },
+                {
+                    id: '33333333-3333-3333-3333-333333333333',
+                    name: 'Ashare-stockAnalysis',
+                    description: 'Ashare 股票数据分析库',
+                    source_type: 'Builtin',
+                    usage_type: 'Backtest',
+                    status: 'Unknown',
+                    health_status: 'Healthy',
+                    data_quality_score: 0.92,
+                    error_rate: 0.01,
+                    role: 'Fallback',
+                    priority: 80,
+                    last_test_at: null,
+                    last_error: null,
+                    created_at: '2024-01-01T00:00:00Z'
+                }
+            ];
+        }
+        
+        function getMockDatasourceDetail(id) {
+            const mocks = getMockDatasources();
+            const ds = mocks.find(d => d.id === id);
+            if (!ds) return null;
+            
+            return {
+                ...ds,
+                health_check_config: {
+                    enabled: true,
+                    interval_seconds: 60,
+                    timeout_seconds: 30,
+                    failure_threshold: 3,
+                    success_threshold: 2
+                },
+                health_check_status: {
+                    last_check_at: null,
+                    last_success_at: null,
+                    last_failure_at: null,
+                    consecutive_failures: 0,
+                    consecutive_successes: 0,
+                    avg_response_time_ms: null,
+                    last_response_time_ms: null
+                },
+                circuit_breaker_config: {
+                    enabled: true,
+                    failure_threshold: 5,
+                    recovery_timeout_seconds: 60,
+                    half_open_max_calls: 3
+                },
+                circuit_breaker_status: {
+                    state: 'Closed',
+                    state_changed_at: '2024-01-01T00:00:00Z',
+                    failure_count: 0,
+                    success_count_in_half_open: 0
+                },
+                failover_config: {
+                    enabled: true,
+                    role: ds.role,
+                    priority: ds.priority,
+                    failover_to: null,
+                    auto_failback: true,
+                    failback_delay_seconds: 300
+                },
+                failover_status: {
+                    is_active: false,
+                    failed_over_at: null,
+                    failed_over_from: null,
+                    failback_scheduled_at: null
+                },
+                alert_config: {
+                    enabled: true,
+                    on_connection_failure: true,
+                    on_data_quality_degradation: true,
+                    on_high_latency: true,
+                    latency_threshold_ms: 5000,
+                    data_quality_threshold: 0.7,
+                    notification_channels: []
+                },
+                statistics: getMockStatistics(),
+                validation_rules: [],
+                config: { timeout: 30, retry_times: 3 },
+                script: getDefaultScript(ds.name)
+            };
+        }
+        
+        function getMockStatistics() {
+            return {
+                total_requests: 150,
+                successful_requests: 147,
+                failed_requests: 3,
+                total_data_points: 50000,
+                total_bytes_received: 10485760,
+                avg_response_time_ms: 245.5,
+                min_response_time_ms: 120,
+                max_response_time_ms: 850,
+                request_rate_per_minute: 15.5,
+                error_rate: 0.02,
+                stats_started_at: '2024-01-01T00:00:00Z',
+                last_request_at: '2024-01-15T12:00:00Z'
+            };
+        }
+        
+        function getDefaultScript(name) {
+            const scripts = {
+                'AkShare': `import sys
+import subprocess
+
+def check_and_install(package_name, install_name=None):
+    install_name = install_name or package_name
+    try:
+        __import__(package_name)
+        return True
+    except ImportError:
+        print(f'FAILED: {package_name} 未安装')
+        print(f'提示: 请运行以下命令安装: pip install {install_name}')
+        return False
+
+if not check_and_install('akshare'):
+    sys.exit(1)
+
+try:
+    import akshare as ak
+    
+    print('正在测试 AkShare 连接...')
+    print('获取 A 股实时行情数据...')
+    
+    df = ak.stock_zh_a_spot_em()
+    
+    if df is not None and len(df) > 0:
+        print(f'成功获取 {len(df)} 条数据')
+        print('SUCCESS')
+    else:
+        print('FAILED: 未获取到数据')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`,
+                'Baostock': `import sys
+import subprocess
+
+def check_and_install(package_name, install_name=None):
+    install_name = install_name or package_name
+    try:
+        __import__(package_name)
+        return True
+    except ImportError:
+        print(f'FAILED: {package_name} 未安装')
+        print(f'提示: 请运行以下命令安装: pip install {install_name}')
+        return False
+
+if not check_and_install('baostock'):
+    sys.exit(1)
+
+try:
+    import baostock as bs
+    
+    print('正在测试 Baostock 连接...')
+    print('登录 Baostock 服务器...')
+    
+    lg = bs.login()
+    
+    if lg.error_code == '0':
+        print('登录成功')
+        print('获取上证指数历史数据...')
+        
+        rs = bs.query_history_k_data_plus(
+            "sh.000001", 
+            "date,code,open,high,low,close,volume", 
+            start_date='2024-01-01', 
+            end_date='2024-01-31', 
+            frequency="d", 
+            adjustflag="3"
+        )
+        
+        if rs.error_code == '0':
+            data_list = []
+            while (rs.error_code == '0') & rs.next():
+                data_list.append(rs.get_row_data())
+            
+            if len(data_list) > 0:
+                print(f'成功获取 {len(data_list)} 条数据')
+                print('SUCCESS')
+            else:
+                print('FAILED: 未获取到数据')
+        else:
+            print(f'FAILED: 查询失败 - {rs.error_msg}')
+        
+        bs.logout()
+        print('已登出')
+    else:
+        print(f'FAILED: 登录失败 - {lg.error_msg}')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`,
+                'Ashare-stockAnalysis': `import sys
+import subprocess
+
+def check_and_install(package_name, install_name=None):
+    install_name = install_name or package_name
+    try:
+        __import__(package_name)
+        return True
+    except ImportError:
+        return False
+
+print('正在检测可用的数据源库...')
+
+has_tushare = check_and_install('tushare')
+has_akshare = check_and_install('akshare')
+
+if not has_tushare and not has_akshare:
+    print('FAILED: 未安装任何数据源库')
+    print('提示: 请运行以下命令之一安装:')
+    print('  pip install akshare  (推荐)')
+    print('  pip install tushare')
+    sys.exit(1)
+
+print(f'可用库: tushare={has_tushare}, akshare={has_akshare}')
+
+if has_akshare:
+    try:
+        import akshare as ak
+        
+        print('使用 AkShare 测试连接...')
+        print('获取 A 股实时行情数据...')
+        
+        df = ak.stock_zh_a_spot_em()
+        
+        if df is not None and len(df) > 0:
+            print(f'成功获取 {len(df)} 条数据')
+            print('SUCCESS')
+        else:
+            print('FAILED: 未获取到数据')
+    except Exception as e:
+        print(f'AkShare 测试失败: {str(e)}')
+        if has_tushare:
+            print('尝试使用 Tushare...')
+        else:
+            print(f'FAILED: {str(e)}')
+
+if has_tushare and not has_akshare:
+    try:
+        import tushare as ts
+        
+        print('使用 Tushare 测试连接...')
+        print('获取股票实时行情数据...')
+        print('注意: Tushare 部分功能需要 token 配置')
+        
+        df = ts.get_realtime_quotes('000001')
+        
+        if df is not None and len(df) > 0:
+            print(f'成功获取 {len(df)} 条数据')
+            print('SUCCESS')
+        else:
+            print('FAILED: 未获取到数据')
+            print('提示: 某些 Tushare 接口可能需要设置 token')
+            print('  示例: ts.set_token("your_token")')
+    except Exception as e:
+        print(f'FAILED: {str(e)}')`
+            };
+            return scripts[name] || `try:
+    print('SUCCESS')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`;
+        }
+        
+        function switchDatasourceTab(tab) {
+            currentDatasourceTab = tab;
+            document.querySelectorAll('#datasource-tabs .tab').forEach(t => {
+                t.classList.remove('active');
+                if (t.dataset.tab === tab) {
+                    t.classList.add('active');
+                }
+            });
+            
+            document.querySelectorAll('.datasource-tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById('datasource-tab-' + tab).classList.remove('hidden');
+            
+            loadDatasources(tab);
+            closeDetailPanel();
+        }
+        
+        async function loadDatasources(usageType) {
+            const tbody = document.getElementById('backtest-datasources');
+            if (!tbody) return;
+            
+            try {
+                let datasources = [];
+                datasources = await invokeBackend('get_datasource_list', { usageType });
+                
+                currentDatasources = datasources;
+                renderDatasources(datasources);
+            } catch (error) {
+                console.error('Failed to load datasources:', error);
+                const mockDatasources = getMockDatasources();
+                currentDatasources = mockDatasources;
+                renderDatasources(mockDatasources);
+            }
+        }
+        
+        function getStatusBadge(status) {
+            const statusMap = {
+                'Connected': { class: 'badge-success', text: '已连接', indicator: 'success' },
+                'Disconnected': { class: 'badge-danger', text: '已断开', indicator: 'danger' },
+                'Error': { class: 'badge-danger', text: '错误', indicator: 'danger' },
+                'Degraded': { class: 'badge-warning', text: '降级', indicator: 'warning' },
+                'Unknown': { class: 'badge-secondary', text: '未知', indicator: 'secondary' }
+            };
+            const s = statusMap[status] || statusMap['Unknown'];
+            return `<span class="badge ${s.class}">
+                <span class="status-indicator ${s.indicator}"></span>
+                ${s.text}
+            </span>`;
+        }
+        
+        function getHealthStatusBadge(healthStatus) {
+            const map = {
+                'Healthy': { class: 'badge-success', text: '健康' },
+                'Degraded': { class: 'badge-warning', text: '降级' },
+                'Open': { class: 'badge-danger', text: '熔断' },
+                'HalfOpen': { class: 'badge-warning', text: '恢复中' },
+                'Unknown': { class: 'badge-secondary', text: '未知' }
+            };
+            const s = map[healthStatus] || map['Unknown'];
+            return `<span class="badge ${s.class}">${s.text}</span>`;
+        }
+        
+        function getRoleBadge(role) {
+            const map = {
+                'Primary': { class: 'badge-primary', text: 'Primary' },
+                'Secondary': { class: 'badge-warning', text: 'Secondary' },
+                'Fallback': { class: 'badge-secondary', text: 'Fallback' }
+            };
+            const r = map[role] || map['Primary'];
+            return `<span class="badge ${r.class}">${r.text}</span>`;
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const date = new Date(dateStr);
+                return date.toLocaleString('zh-CN');
+            } catch {
+                return '-';
+            }
+        }
+        
+        function formatScore(score) {
+            if (score === null || score === undefined) return '-';
+            return (score * 100).toFixed(1) + '%';
+        }
+        
+        function renderDatasources(datasources) {
+            const tbody = document.getElementById('backtest-datasources');
+            if (!tbody) return;
+            
+            if (datasources.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="text-center text-gray-400 py-8">
+                            暂无数据源
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = datasources.map(ds => `
+                <tr onclick="selectDatasource('${ds.id}')" style="cursor: pointer; ${selectedDatasourceId === ds.id ? 'background-color: var(--bg-hover);' : ''}">
+                    <td>${getStatusBadge(ds.status)}</td>
+                    <td><strong>${ds.name}</strong></td>
+                    <td>${getRoleBadge(ds.role)}</td>
+                    <td>${getHealthStatusBadge(ds.health_status)}</td>
+                    <td>${formatScore(ds.data_quality_score)}</td>
+                    <td><span class="${ds.error_rate > 0.05 ? 'badge-danger' : ds.error_rate > 0 ? 'badge-warning' : 'badge-success'}" style="padding: 2px 8px; border-radius: 4px;">${(ds.error_rate * 100).toFixed(1)}%</span></td>
+                    <td>${formatDate(ds.last_test_at)}</td>
+                    <td>
+                        <div class="flex gap-2" onclick="event.stopPropagation();">
+                            <button class="btn btn-sm btn-secondary" onclick="testDatasource('${ds.id}')">测试</button>
+                            <button class="btn btn-sm btn-secondary" onclick="editDatasource('${ds.id}')">编辑</button>
+                            ${ds.source_type !== 'Builtin' ? `<button class="btn btn-sm btn-danger" onclick="deleteDatasource('${ds.id}')">删除</button>` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function selectDatasource(id) {
+            selectedDatasourceId = id;
+            
+            try {
+                currentDatasource = await invokeBackend('get_datasource', { id });
+                if (!currentDatasource) {
+                    currentDatasource = getMockDatasourceDetail(id);
+                }
+            } catch (error) {
+                currentDatasource = getMockDatasourceDetail(id);
+            }
+            
+            showDetailPanel();
+            renderDatasourceDetail();
+            loadDatasources(currentDatasourceTab);
+        }
+        
+        function showDetailPanel() {
+            document.getElementById('datasource-detail-panel').classList.remove('hidden');
+        }
+        
+        function closeDetailPanel() {
+            document.getElementById('datasource-detail-panel').classList.add('hidden');
+            selectedDatasourceId = null;
+            currentDatasource = null;
+            loadDatasources(currentDatasourceTab);
+        }
+        
+        function switchDetailTab(tab) {
+            currentDetailTab = tab;
+            document.querySelectorAll('.detail-panel-tab').forEach(t => {
+                t.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            document.querySelectorAll('.detail-panel-content').forEach(c => {
+                c.classList.add('hidden');
+            });
+            document.getElementById('detail-tab-' + tab).classList.remove('hidden');
+            
+            if (tab === 'statistics') {
+                refreshStatistics();
+            }
+        }
+        
+        function renderDatasourceDetail() {
+            if (!currentDatasource) return;
+            
+            const ds = currentDatasource;
+            
+            document.getElementById('detail-datasource-name').textContent = ds.name;
+            document.getElementById('detail-datasource-role').textContent = ds.role;
+            document.getElementById('detail-datasource-role').className = `badge ${ds.role === 'Primary' ? 'badge-primary' : ds.role === 'Secondary' ? 'badge-warning' : 'badge-secondary'}`;
+            
+            document.getElementById('detail-source-type').textContent = ds.source_type === 'Builtin' ? '内置' : '自定义';
+            document.getElementById('detail-description').textContent = ds.description || '-';
+            document.getElementById('detail-created-at').textContent = formatDate(ds.created_at);
+            
+            document.getElementById('detail-status').innerHTML = getStatusBadge(ds.status);
+            document.getElementById('detail-health-status').innerHTML = getHealthStatusBadge(ds.health_status);
+            document.getElementById('detail-last-test').textContent = formatDate(ds.last_test_at);
+            
+            const stats = ds.statistics || {};
+            document.getElementById('stat-total-requests').textContent = stats.total_requests || 0;
+            document.getElementById('stat-success-rate').textContent = stats.total_requests > 0 ? 
+                ((stats.successful_requests / stats.total_requests) * 100).toFixed(1) + '%' : '0%';
+            document.getElementById('stat-avg-response').textContent = (stats.avg_response_time_ms || 0) + 'ms';
+            document.getElementById('stat-error-rate').textContent = ((stats.error_rate || 0) * 100).toFixed(1) + '%';
+            
+            const hc = ds.health_check_config || {};
+            document.getElementById('hc-enabled').checked = hc.enabled !== false;
+            document.getElementById('hc-interval').value = hc.interval_seconds || 60;
+            document.getElementById('hc-timeout').value = hc.timeout_seconds || 30;
+            document.getElementById('hc-failure-threshold').value = hc.failure_threshold || 3;
+            document.getElementById('hc-success-threshold').value = hc.success_threshold || 2;
+            
+            const hcs = ds.health_check_status || {};
+            document.getElementById('hc-last-check').textContent = formatDate(hcs.last_check_at);
+            document.getElementById('hc-last-success').textContent = formatDate(hcs.last_success_at);
+            document.getElementById('hc-last-failure').textContent = formatDate(hcs.last_failure_at);
+            document.getElementById('hc-consecutive-failures').textContent = hcs.consecutive_failures || 0;
+            document.getElementById('hc-consecutive-successes').textContent = hcs.consecutive_successes || 0;
+            document.getElementById('hc-avg-response').textContent = hcs.avg_response_time_ms ? hcs.avg_response_time_ms + 'ms' : '-';
+            document.getElementById('hc-last-response').textContent = hcs.last_response_time_ms ? hcs.last_response_time_ms + 'ms' : '-';
+            
+            const cb = ds.circuit_breaker_config || {};
+            document.getElementById('cb-enabled').checked = cb.enabled !== false;
+            document.getElementById('cb-failure-threshold').value = cb.failure_threshold || 5;
+            document.getElementById('cb-recovery-timeout').value = cb.recovery_timeout_seconds || 60;
+            document.getElementById('cb-half-open-max').value = cb.half_open_max_calls || 3;
+            
+            const cbs = ds.circuit_breaker_status || {};
+            const stateEl = document.getElementById('cb-state');
+            stateEl.textContent = cbs.state || 'Closed';
+            stateEl.className = `badge ${cbs.state === 'Closed' ? 'badge-success' : cbs.state === 'HalfOpen' ? 'badge-warning' : 'badge-danger'}`;
+            document.getElementById('cb-state-changed-at').textContent = formatDate(cbs.state_changed_at);
+            document.getElementById('cb-failure-count').textContent = cbs.failure_count || 0;
+            document.getElementById('cb-half-open-success-count').textContent = cbs.success_count_in_half_open || 0;
+            
+            const fo = ds.failover_config || {};
+            document.getElementById('fo-enabled').checked = fo.enabled !== false;
+            document.getElementById('fo-role').value = fo.role || 'Primary';
+            document.getElementById('fo-priority').value = fo.priority || 100;
+            document.getElementById('fo-auto-failback').checked = fo.auto_failback !== false;
+            document.getElementById('fo-failback-delay').value = fo.failback_delay_seconds || 300;
+            
+            const fos = ds.failover_status || {};
+            document.getElementById('fo-is-active').textContent = fos.is_active ? '是' : '否';
+            document.getElementById('fo-failed-over-at').textContent = formatDate(fos.failed_over_at);
+            document.getElementById('fo-failed-over-from').textContent = fos.failed_over_from || '-';
+            document.getElementById('fo-failback-scheduled-at').textContent = formatDate(fos.failback_scheduled_at);
+            
+            const ac = ds.alert_config || {};
+            document.getElementById('alert-enabled').checked = ac.enabled !== false;
+            document.getElementById('alert-on-connection-failure').checked = ac.on_connection_failure !== false;
+            document.getElementById('alert-on-data-quality').checked = ac.on_data_quality_degradation !== false;
+            document.getElementById('alert-on-high-latency').checked = ac.on_high_latency !== false;
+            document.getElementById('alert-latency-threshold').value = ac.latency_threshold_ms || 5000;
+            document.getElementById('alert-quality-threshold').value = ac.data_quality_threshold || 0.7;
+            
+            renderValidationRules(ds.validation_rules || []);
+        }
+        
+        function renderValidationRules(rules) {
+            const container = document.getElementById('validation-rules-list');
+            if (!container) return;
+            
+            if (rules.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding: 32px;">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="opacity: 0.5; margin-bottom: 12px;">
+                            <path d="M9 11l3 3L22 4"></path>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                        <p class="text-sm text-gray-400">暂无验证规则</p>
+                        <p class="text-xs text-gray-500 mt-1">点击"添加规则"创建数据验证规则</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = rules.map(rule => `
+                <div class="rule-card">
+                    <div class="rule-card-header">
+                        <div class="rule-card-name">
+                            <span class="status-indicator ${rule.enabled ? 'success' : 'secondary'}"></span>
+                            ${rule.name}
+                            <span class="rule-card-type">${rule.rule_type}</span>
+                            <span class="badge ${rule.severity === 'Critical' ? 'badge-danger' : rule.severity === 'Warning' ? 'badge-warning' : 'badge-secondary'}">${rule.severity}</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-sm btn-secondary" onclick="editValidationRule('${rule.id}')">编辑</button>
+                            <button class="btn btn-sm btn-danger" onclick="removeValidationRule('${rule.id}')">删除</button>
+                        </div>
+                    </div>
+                    <div class="rule-card-config">
+                        ${JSON.stringify(rule.config, null, 2)}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function refreshStatistics() {
+            if (!currentDatasource || !currentDatasource.statistics) return;
+            
+            const stats = currentDatasource.statistics;
+            
+            document.getElementById('stat-detail-total').textContent = stats.total_requests || 0;
+            document.getElementById('stat-detail-success').textContent = stats.successful_requests || 0;
+            document.getElementById('stat-detail-failed').textContent = stats.failed_requests || 0;
+            document.getElementById('stat-detail-data-points').textContent = stats.total_data_points || 0;
+            
+            document.getElementById('stat-avg-response-time').textContent = (stats.avg_response_time_ms || 0) + 'ms';
+            document.getElementById('stat-min-response-time').textContent = stats.min_response_time_ms === Infinity ? '-' : stats.min_response_time_ms + 'ms';
+            document.getElementById('stat-max-response-time').textContent = stats.max_response_time_ms || '-';
+            document.getElementById('stat-request-rate').textContent = (stats.request_rate_per_minute || 0).toFixed(1) + '/min';
+            
+            const errorRateEl = document.getElementById('stat-error-rate');
+            const errorRate = (stats.error_rate || 0) * 100;
+            errorRateEl.textContent = errorRate.toFixed(1) + '%';
+            errorRateEl.className = `badge ${errorRate > 5 ? 'badge-danger' : errorRate > 1 ? 'badge-warning' : 'badge-success'}`;
+            
+            document.getElementById('stat-started-at').textContent = formatDate(stats.stats_started_at);
+            document.getElementById('stat-last-request').textContent = formatDate(stats.last_request_at);
+            document.getElementById('stat-total-bytes').textContent = formatBytes(stats.total_bytes_received);
+        }
+        
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        async function saveHealthCheckConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('hc-enabled').checked,
+                    interval_seconds: parseInt(document.getElementById('hc-interval').value),
+                    timeout_seconds: parseInt(document.getElementById('hc-timeout').value),
+                    failure_threshold: parseInt(document.getElementById('hc-failure-threshold').value),
+                    success_threshold: parseInt(document.getElementById('hc-success-threshold').value)
+                }
+            };
+            
+            try {
+                await invokeBackend('update_health_check_config', config);
+                showToast('健康检查配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.health_check_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save health check config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function saveCircuitBreakerConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('cb-enabled').checked,
+                    failure_threshold: parseInt(document.getElementById('cb-failure-threshold').value),
+                    recovery_timeout_seconds: parseInt(document.getElementById('cb-recovery-timeout').value),
+                    half_open_max_calls: parseInt(document.getElementById('cb-half-open-max').value)
+                }
+            };
+            
+            try {
+                await invokeBackend('update_circuit_breaker_config', config);
+                showToast('熔断器配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.circuit_breaker_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save circuit breaker config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function resetCircuitBreaker() {
+            if (!selectedDatasourceId) return;
+            
+            if (!confirm('确定要重置熔断器吗？')) return;
+            
+            try {
+                await invokeBackend('reset_circuit_breaker', { datasource_id: selectedDatasourceId });
+                showToast('熔断器已重置', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.circuit_breaker_status = {
+                        state: 'Closed',
+                        state_changed_at: new Date().toISOString(),
+                        failure_count: 0,
+                        success_count_in_half_open: 0
+                    };
+                    renderDatasourceDetail();
+                }
+            } catch (error) {
+                console.error('Failed to reset circuit breaker:', error);
+                showToast('重置失败: ' + error, 'error');
+            }
+        }
+        
+        async function saveFailoverConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('fo-enabled').checked,
+                    role: document.getElementById('fo-role').value,
+                    priority: parseInt(document.getElementById('fo-priority').value),
+                    failover_to: document.getElementById('fo-failover-to').value || null,
+                    auto_failback: document.getElementById('fo-auto-failback').checked,
+                    failback_delay_seconds: parseInt(document.getElementById('fo-failback-delay').value)
+                }
+            };
+            
+            try {
+                await invokeBackend('update_failover_config', config);
+                showToast('故障转移配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.failover_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save failover config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function saveAlertConfig() {
+            if (!selectedDatasourceId) return;
+            
+            const config = {
+                datasource_id: selectedDatasourceId,
+                config: {
+                    enabled: document.getElementById('alert-enabled').checked,
+                    on_connection_failure: document.getElementById('alert-on-connection-failure').checked,
+                    on_data_quality_degradation: document.getElementById('alert-on-data-quality').checked,
+                    on_high_latency: document.getElementById('alert-on-high-latency').checked,
+                    latency_threshold_ms: parseInt(document.getElementById('alert-latency-threshold').value),
+                    data_quality_threshold: parseFloat(document.getElementById('alert-quality-threshold').value),
+                    notification_channels: []
+                }
+            };
+            
+            try {
+                await invokeBackend('update_alert_config', config);
+                showToast('告警配置已保存', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.alert_config = config.config;
+                }
+            } catch (error) {
+                console.error('Failed to save alert config:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function resetStatistics() {
+            if (!selectedDatasourceId) return;
+            
+            if (!confirm('确定要重置统计信息吗？此操作不可恢复。')) return;
+            
+            try {
+                await invokeBackend('reset_datasource_statistics', { datasource_id: selectedDatasourceId });
+                showToast('统计信息已重置', 'success');
+                
+                if (currentDatasource) {
+                    currentDatasource.statistics = getMockStatistics();
+                    currentDatasource.statistics.total_requests = 0;
+                    currentDatasource.statistics.successful_requests = 0;
+                    currentDatasource.statistics.failed_requests = 0;
+                    currentDatasource.statistics.error_rate = 0;
+                    renderDatasourceDetail();
+                }
+            } catch (error) {
+                console.error('Failed to reset statistics:', error);
+                showToast('重置失败: ' + error, 'error');
+            }
+        }
+        
+        function resetDatasourceModal() {
+            document.getElementById('datasource-modal-title').textContent = '新增数据源';
+            document.getElementById('datasource-edit-id').value = '';
+            document.getElementById('datasource-usage').value = 'backtest';
+            document.getElementById('datasource-name').value = '';
+            document.getElementById('custom-name-group').style.display = 'none';
+            document.getElementById('datasource-custom-name').value = '';
+            document.getElementById('datasource-description').value = '';
+            document.getElementById('datasource-config').value = '';
+            document.getElementById('datasource-script').value = '';
+        }
+        
+        function resetValidationRuleModal() {
+            document.getElementById('validation-modal-title').textContent = '添加验证规则';
+            document.getElementById('validation-edit-id').value = '';
+            document.getElementById('validation-rule-name').value = '';
+            document.getElementById('validation-rule-type').value = 'range_check';
+            document.getElementById('validation-severity').value = 'Warning';
+            document.getElementById('validation-enabled').checked = true;
+            document.getElementById('validation-rule-config').value = '';
+        }
+        
+        async function testDatasource(id) {
+            try {
+                const result = await invokeBackend('test_datasource_connection', { id, script: null });
+                
+                if (result && result.success) {
+                    showToast('连接测试成功！', 'success');
+                } else if (result) {
+                    showToast('连接测试失败: ' + result.message, 'error');
+                } else {
+                    showToast('连接测试（模拟）：请在 Tauri 应用中测试', 'info');
+                }
+                
+                loadDatasources(currentDatasourceTab);
+            } catch (error) {
+                console.error('Failed to test datasource:', error);
+                showToast('测试失败: ' + error, 'error');
+            }
+        }
+        
+        function testCurrentDatasource() {
+            if (selectedDatasourceId) {
+                testDatasource(selectedDatasourceId);
+            }
+        }
+        
+        async function editDatasource(id) {
+            try {
+                let datasource = await invokeBackend('get_datasource', { id });
+                
+                if (!datasource) {
+                    datasource = getMockDatasourceDetail(id);
+                }
+                
+                if (!datasource) {
+                    const listDs = currentDatasources.find(d => d.id === id);
+                    if (listDs) {
+                        datasource = {
+                            ...listDs,
+                            health_check_config: {
+                                enabled: true,
+                                interval_seconds: 60,
+                                timeout_seconds: 30,
+                                failure_threshold: 3,
+                                success_threshold: 2
+                            },
+                            circuit_breaker_config: {
+                                enabled: true,
+                                failure_threshold: 5,
+                                recovery_timeout_seconds: 60,
+                                half_open_max_calls: 3
+                            },
+                            failover_config: {
+                                enabled: true,
+                                role: listDs.role,
+                                priority: listDs.priority || 100,
+                                failover_to: null,
+                                auto_failback: true,
+                                failback_delay_seconds: 300
+                            },
+                            alert_config: {
+                                enabled: true,
+                                on_connection_failure: true,
+                                on_data_quality_degradation: true,
+                                on_high_latency: true,
+                                latency_threshold_ms: 5000,
+                                data_quality_threshold: 0.7,
+                                notification_channels: []
+                            },
+                            statistics: getMockStatistics(),
+                            validation_rules: [],
+                            config: listDs.config || { timeout: 30, retry_times: 3 },
+                            script: getDefaultScript(listDs.name)
+                        };
+                    }
+                }
+                
+                if (!datasource) {
+                    showToast('无法加载数据源信息', 'error');
+                    return;
+                }
+                
+                openModal('new-datasource', true);
+                
+                document.getElementById('datasource-modal-title').textContent = '编辑数据源';
+                document.getElementById('datasource-edit-id').value = datasource.id;
+                document.getElementById('datasource-usage').value = datasource.usage_type === 'Backtest' ? 'backtest' : 'live';
+                
+                const nameSelect = document.getElementById('datasource-name');
+                const customGroup = document.getElementById('custom-name-group');
+                const customName = document.getElementById('datasource-custom-name');
+                
+                const defaultNames = ['AkShare', 'Baostock', 'Ashare-stockAnalysis'];
+                if (defaultNames.includes(datasource.name)) {
+                    nameSelect.value = datasource.name;
+                    customGroup.style.display = 'none';
+                } else {
+                    nameSelect.value = 'custom';
+                    customGroup.style.display = 'block';
+                    if (customName) customName.value = datasource.name;
+                }
+                
+                document.getElementById('datasource-description').value = datasource.description || '';
+                document.getElementById('datasource-config').value = datasource.config ? JSON.stringify(datasource.config, null, 2) : '{}';
+                document.getElementById('datasource-script').value = datasource.script || getDefaultScript(datasource.name);
+                
+            } catch (error) {
+                console.error('Failed to load datasource:', error);
+                showToast('加载数据源失败: ' + error.message, 'error');
+            }
+        }
+        
+        function editCurrentDatasource() {
+            if (selectedDatasourceId) {
+                editDatasource(selectedDatasourceId);
+            }
+        }
+        
+        async function saveDatasource() {
+            const editId = document.getElementById('datasource-edit-id').value;
+            const usageSelect = document.getElementById('datasource-usage');
+            const nameSelect = document.getElementById('datasource-name');
+            const customName = document.getElementById('datasource-custom-name');
+            const description = document.getElementById('datasource-description').value;
+            const configText = document.getElementById('datasource-config').value;
+            const script = document.getElementById('datasource-script').value;
+            
+            let name = nameSelect.value;
+            if (name === 'custom' && customName) {
+                name = customName.value.trim();
+            }
+            
+            if (!name || name === '') {
+                showToast('请输入数据源名称', 'error');
+                return;
+            }
+            
+            let config = {};
+            try {
+                if (configText.trim()) {
+                    config = JSON.parse(configText);
+                }
+            } catch (e) {
+                showToast('配置参数 JSON 格式错误', 'error');
+                return;
+            }
+            
+            const request = {
+                id: editId ? editId : null,
+                name: name,
+                description: description,
+                usage_type: usageSelect.value === 'backtest' ? 'Backtest' : 'Live',
+                config: config,
+                script: script
+            };
+            
+            try {
+                const result = await invokeBackend('save_datasource', { request });
+                closeModal('new-datasource');
+                loadDatasources(currentDatasourceTab);
+                showToast(editId ? '数据源已更新' : '数据源已创建', 'success');
+            } catch (error) {
+                console.error('Failed to save datasource:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function deleteDatasource(id) {
+            if (!confirm('确定要删除此数据源吗？')) {
+                return;
+            }
+            
+            try {
+                await invokeBackend('delete_datasource', { id });
+                
+                if (selectedDatasourceId === id) {
+                    closeDetailPanel();
+                }
+                
+                loadDatasources(currentDatasourceTab);
+                showToast('数据源已删除', 'success');
+            } catch (error) {
+                console.error('Failed to delete datasource:', error);
+                showToast('删除失败: ' + error, 'error');
+            }
+        }
+        
+        async function testDatasourceConnection() {
+            const editId = document.getElementById('datasource-edit-id').value;
+            const script = document.getElementById('datasource-script').value;
+            
+            if (!script.trim()) {
+                showToast('请先输入或生成 Python 脚本', 'error');
+                return;
+            }
+            
+            if (editId) {
+                try {
+                    const result = await invokeBackend('test_datasource_connection', { id: editId, script });
+                    
+                    if (result && result.success) {
+                        showToast('连接测试成功！', 'success');
+                    } else if (result) {
+                        showToast('连接测试失败: ' + result.message, 'error');
+                    } else {
+                        showToast('连接测试（模拟）', 'info');
+                    }
+                } catch (error) {
+                    console.error('Failed to test connection:', error);
+                    showToast('测试失败: ' + error, 'error');
+                }
+            } else {
+                showToast('请先保存数据源后再测试连接', 'info');
+            }
+        }
+        
+        function setupDatasourceNameListener() {
+            const nameSelect = document.getElementById('datasource-name');
+            const customGroup = document.getElementById('custom-name-group');
+            const customName = document.getElementById('datasource-custom-name');
+            const scriptTextarea = document.getElementById('datasource-script');
+            
+            if (!nameSelect) return;
+            
+            nameSelect.addEventListener('change', function() {
+                const value = this.value;
+                
+                if (value === 'custom') {
+                    customGroup.style.display = 'block';
+                    if (scriptTextarea && scriptTextarea.value === '') {
+                        scriptTextarea.value = `# 自定义数据源连接测试脚本
+try:
+    print('SUCCESS')
+except Exception as e:
+    print(f'FAILED: {str(e)}')`;
+                    }
+                } else {
+                    customGroup.style.display = 'none';
+                    if (value) {
+                        scriptTextarea.value = getDefaultScript(value);
+                    }
+                }
+            });
+        }
+        
+        function generateScript() {
+            const nameSelect = document.getElementById('datasource-name');
+            const scriptTextarea = document.getElementById('datasource-script');
+            const customName = document.getElementById('datasource-custom-name');
+            
+            let name = nameSelect.value;
+            if (name === 'custom' && customName) {
+                name = customName.value || 'Custom';
+            }
+            
+            scriptTextarea.value = getDefaultScript(name);
+        }
+        
+        function uploadScript() {
+            const fileInput = document.getElementById('script-upload');
+            const scriptTextarea = document.getElementById('datasource-script');
+            
+            if (!fileInput || !scriptTextarea) return;
+            
+            fileInput.onchange = function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        scriptTextarea.value = event.target.result;
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            
+            fileInput.click();
+        }
+        
+        function editValidationRule(ruleId) {
+            if (!currentDatasource) return;
+            
+            const rule = currentDatasource.validation_rules.find(r => r.id === ruleId);
+            if (!rule) return;
+            
+            document.getElementById('validation-modal-title').textContent = '编辑验证规则';
+            document.getElementById('validation-edit-id').value = rule.id;
+            document.getElementById('validation-rule-name').value = rule.name;
+            document.getElementById('validation-rule-type').value = rule.rule_type;
+            document.getElementById('validation-severity').value = rule.severity;
+            document.getElementById('validation-enabled').checked = rule.enabled;
+            document.getElementById('validation-rule-config').value = JSON.stringify(rule.config, null, 2);
+            
+            openModal('new-validation-rule');
+        }
+        
+        async function saveValidationRule() {
+            if (!selectedDatasourceId) return;
+            
+            const editId = document.getElementById('validation-edit-id').value;
+            const name = document.getElementById('validation-rule-name').value.trim();
+            const ruleType = document.getElementById('validation-rule-type').value;
+            const severity = document.getElementById('validation-severity').value;
+            const enabled = document.getElementById('validation-enabled').checked;
+            const configText = document.getElementById('validation-rule-config').value;
+            
+            if (!name) {
+                showToast('请输入规则名称', 'error');
+                return;
+            }
+            
+            let config = {};
+            try {
+                if (configText.trim()) {
+                    config = JSON.parse(configText);
+                }
+            } catch (e) {
+                showToast('规则配置 JSON 格式错误', 'error');
+                return;
+            }
+            
+            const rule = {
+                id: editId || crypto.randomUUID(),
+                name: name,
+                rule_type: ruleType,
+                config: config,
+                enabled: enabled,
+                severity: severity
+            };
+            
+            try {
+                const request = {
+                    datasource_id: selectedDatasourceId,
+                    rule: rule
+                };
+                
+                if (editId && currentDatasource) {
+                    const index = currentDatasource.validation_rules.findIndex(r => r.id === editId);
+                    if (index !== -1) {
+                        currentDatasource.validation_rules[index] = rule;
+                    }
+                } else if (currentDatasource) {
+                    currentDatasource.validation_rules.push(rule);
+                }
+                
+                await invokeBackend('add_validation_rule', request);
+                closeModal('new-validation-rule');
+                renderValidationRules(currentDatasource.validation_rules);
+                showToast(editId ? '验证规则已更新' : '验证规则已添加', 'success');
+            } catch (error) {
+                console.error('Failed to save validation rule:', error);
+                showToast('保存失败: ' + error, 'error');
+            }
+        }
+        
+        async function removeValidationRule(ruleId) {
+            if (!selectedDatasourceId) return;
+            
+            if (!confirm('确定要删除此验证规则吗？')) return;
+            
+            try {
+                const request = {
+                    datasource_id: selectedDatasourceId,
+                    rule_id: ruleId
+                };
+                
+                if (currentDatasource) {
+                    currentDatasource.validation_rules = currentDatasource.validation_rules.filter(r => r.id !== ruleId);
+                }
+                
+                await invokeBackend('remove_validation_rule', request);
+                renderValidationRules(currentDatasource ? currentDatasource.validation_rules : []);
+                showToast('验证规则已删除', 'success');
+            } catch (error) {
+                console.error('Failed to remove validation rule:', error);
+                showToast('删除失败: ' + error, 'error');
+            }
+        }
+        
+        function drawSimpleChart(canvasId, color) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            const container = canvas.parentElement;
+            
+            canvas.width = container.clientWidth - 32;
+            canvas.height = container.clientHeight - 32;
+            
+            const data = [];
+            let value = 100;
+            for (let i = 0; i < 50; i++) {
+                value += (Math.random() - 0.48) * 3;
+                data.push(value);
+            }
+            
+            const min = Math.min(...data);
+            const max = Math.max(...data);
+            const range = max - min || 1;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.2)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = (canvas.height / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
+            gradient.addColorStop(0, color || '#3b82f6');
+            gradient.addColorStop(1, color || '#6366f1');
+            
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            data.forEach((val, i) => {
+                const x = (canvas.width / (data.length - 1)) * i;
+                const y = canvas.height - ((val - min) / range) * (canvas.height - 40) - 20;
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            ctx.stroke();
+            
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.closePath();
+            
+            const areaGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            areaGradient.addColorStop(0, 'rgba(59, 130, 246, 0.2)');
+            areaGradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            ctx.fillStyle = areaGradient;
+            ctx.fill();
+        }
+        
+        function initCharts() {
+            drawSimpleChart('equity-canvas', '#3b82f6');
+        }
+        
+        window.addEventListener('load', () => {
+            initCharts();
+            setupDatasourceNameListener();
+            
+            const datasourceLink = document.querySelector('[data-page="datasources"]');
+            if (datasourceLink) {
+                datasourceLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    navigateTo('datasources');
+                    setTimeout(() => {
+                        loadDatasources('backtest');
+                    }, 100);
+                });
+            }
+        });
+        
+        window.addEventListener('resize', () => {
+            initCharts();
+        });
+    </script>
+</body>
+</html>
