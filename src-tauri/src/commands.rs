@@ -1586,3 +1586,367 @@ fn estimate_record_count(path: &std::path::Path) -> usize {
         0
     }
 }
+
+const DATASOURCE_PRIORITY: &[&str] = &["baostock", "akshare", "ashare"];
+
+fn should_try_next_datasource(message: &str) -> bool {
+    let lower_msg = message.to_lowercase();
+    
+    if lower_msg.contains("connection") 
+        || lower_msg.contains("remote disconnected")
+        || lower_msg.contains("网络")
+        || lower_msg.contains("超时")
+        || lower_msg.contains("timeout")
+        || lower_msg.contains("未获取到数据")
+        || lower_msg.contains("no data")
+        || lower_msg.contains("请求数据类型不正确")
+        || lower_msg.contains("不支持")
+        || lower_msg.contains("failed")
+        || lower_msg.contains("error") {
+        return true;
+    }
+    
+    false
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadKlinesWithFallbackRequest {
+    pub symbol: String,
+    pub interval: String,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub count: Option<u32>,
+    pub datasource_priority: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadKlinesWithFallbackResult {
+    pub success: bool,
+    pub message: String,
+    pub symbol: Option<String>,
+    pub interval: Option<String>,
+    pub count: Option<usize>,
+    pub datasource_used: Option<String>,
+    pub fallback_attempts: usize,
+    pub columns: Option<Vec<String>>,
+    pub data_sample: Option<Vec<serde_json::Value>>,
+    pub raw_output: Option<String>,
+    pub errors: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn download_klines_with_fallback(
+    request: DownloadKlinesWithFallbackRequest,
+) -> Result<DownloadKlinesWithFallbackResult, String> {
+    let priority = request.datasource_priority
+        .unwrap_or_else(|| DATASOURCE_PRIORITY.iter().map(|s| s.to_string()).collect());
+    
+    let mut errors: Vec<String> = Vec::new();
+    let mut fallback_attempts = 0;
+    
+    for datasource in &priority {
+        fallback_attempts += 1;
+        
+        let download_request = DownloadKlinesRequest {
+            datasource: datasource.clone(),
+            symbol: request.symbol.clone(),
+            interval: request.interval.clone(),
+            start_date: request.start_date.clone(),
+            end_date: request.end_date.clone(),
+            count: request.count,
+        };
+        
+        let result = download_klines(download_request).await?;
+        
+        if result.success {
+            return Ok(DownloadKlinesWithFallbackResult {
+                success: true,
+                message: format!("使用 {} 成功下载数据", datasource),
+                symbol: result.symbol,
+                interval: result.interval,
+                count: result.count,
+                datasource_used: Some(datasource.clone()),
+                fallback_attempts,
+                columns: result.columns,
+                data_sample: result.data_sample,
+                raw_output: result.raw_output,
+                errors,
+            });
+        }
+        
+        let error_msg = result.message.clone();
+        errors.push(format!("[{}] {}", datasource, error_msg));
+        
+        if !should_try_next_datasource(&error_msg) {
+            return Ok(DownloadKlinesWithFallbackResult {
+                success: false,
+                message: format!("数据源 {} 失败且不尝试回退: {}", datasource, error_msg),
+                symbol: None,
+                interval: None,
+                count: None,
+                datasource_used: None,
+                fallback_attempts,
+                columns: None,
+                data_sample: None,
+                raw_output: None,
+                errors,
+            });
+        }
+    }
+    
+    Ok(DownloadKlinesWithFallbackResult {
+        success: false,
+        message: format!("所有 {} 个数据源都无法获取 {} 的 {} 数据", 
+            priority.len(), request.symbol, request.interval),
+        symbol: None,
+        interval: None,
+        count: None,
+        datasource_used: None,
+        fallback_attempts,
+        columns: None,
+        data_sample: None,
+        raw_output: None,
+        errors,
+    })
+}
+
+#[tauri::command]
+pub async fn download_and_store_klines_with_fallback(
+    state: State<'_, Arc<AppState>>,
+    request: DownloadKlinesWithFallbackRequest,
+) -> Result<DownloadKlinesWithFallbackResult, String> {
+    let download_result = download_klines_with_fallback(request.clone()).await?;
+    
+    if !download_result.success {
+        return Ok(download_result);
+    }
+    
+    let raw_output = download_result.raw_output.as_ref()
+        .ok_or_else(|| "缺少原始输出数据".to_string())?;
+    
+    let json: serde_json::Value = serde_json::from_str(raw_output)
+        .map_err(|e| format!("解析JSON失败: {}", e))?;
+    
+    let data = if let Some(data_arr) = json.get("data").and_then(|v| v.as_array()) {
+        data_arr.clone()
+    } else {
+        return Ok(DownloadKlinesWithFallbackResult {
+            success: false,
+            message: "JSON中缺少data字段".to_string(),
+            symbol: download_result.symbol,
+            interval: download_result.interval,
+            count: download_result.count,
+            datasource_used: download_result.datasource_used,
+            fallback_attempts: download_result.fallback_attempts,
+            columns: download_result.columns,
+            data_sample: download_result.data_sample,
+            raw_output: download_result.raw_output,
+            errors: download_result.errors,
+        });
+    };
+    
+    let mut klines: Vec<arrow_data::KLine> = Vec::new();
+    let symbol = download_result.symbol.as_ref().unwrap_or(&request.symbol);
+    let interval = download_result.interval.as_ref().unwrap_or(&request.interval);
+    
+    for item in data {
+        let timestamp_str = item.get("timestamp")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        
+        let timestamp = parse_timestamp(timestamp_str);
+        
+        let open = item.get("open").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let high = item.get("high").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let low = item.get("low").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let close = item.get("close").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let volume = item.get("volume").and_then(|v| v.as_u64()).unwrap_or(0);
+        let turnover = item.get("turnover").and_then(|v| v.as_f64());
+        
+        let mut kline = arrow_data::KLine::new(
+            timestamp,
+            format!("{}_{}", symbol, interval),
+            open,
+            high,
+            low,
+            close,
+            volume,
+        );
+        
+        if let Some(t) = turnover {
+            kline = kline.with_turnover(t);
+        }
+        
+        klines.push(kline);
+    }
+    
+    if klines.is_empty() {
+        return Ok(DownloadKlinesWithFallbackResult {
+            success: false,
+            message: "没有数据可存储".to_string(),
+            symbol: download_result.symbol,
+            interval: download_result.interval,
+            count: download_result.count,
+            datasource_used: download_result.datasource_used,
+            fallback_attempts: download_result.fallback_attempts,
+            columns: download_result.columns,
+            data_sample: download_result.data_sample,
+            raw_output: download_result.raw_output,
+            errors: download_result.errors,
+        });
+    }
+    
+    let storage_symbol = format!("{}_{}", symbol, interval);
+    
+    match state.storage.store_klines(&storage_symbol, &klines) {
+        Ok(_) => {
+            Ok(DownloadKlinesWithFallbackResult {
+                success: true,
+                message: format!("成功下载并存储 {} 条数据到 {} (数据源: {})", 
+                    klines.len(), storage_symbol, 
+                    download_result.datasource_used.as_ref().unwrap_or(&"unknown".to_string())),
+                symbol: download_result.symbol,
+                interval: download_result.interval,
+                count: Some(klines.len()),
+                datasource_used: download_result.datasource_used,
+                fallback_attempts: download_result.fallback_attempts,
+                columns: download_result.columns,
+                data_sample: download_result.data_sample,
+                raw_output: download_result.raw_output,
+                errors: download_result.errors,
+            })
+        }
+        Err(e) => {
+            Ok(DownloadKlinesWithFallbackResult {
+                success: false,
+                message: format!("存储数据失败: {}", e),
+                symbol: download_result.symbol,
+                interval: download_result.interval,
+                count: download_result.count,
+                datasource_used: download_result.datasource_used,
+                fallback_attempts: download_result.fallback_attempts,
+                columns: download_result.columns,
+                data_sample: download_result.data_sample,
+                raw_output: download_result.raw_output,
+                errors: download_result.errors,
+            })
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchDownloadRequest {
+    pub symbols: Vec<BatchSymbolInfo>,
+    pub intervals: Vec<String>,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub count: Option<u32>,
+    pub datasource_priority: Option<Vec<String>>,
+    pub store_to_database: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchSymbolInfo {
+    pub symbol: String,
+    pub name: Option<String>,
+    pub instrument_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchDownloadResult {
+    pub total_requested: usize,
+    pub total_success: usize,
+    pub total_failed: usize,
+    pub results: Vec<BatchDownloadItemResult>,
+    pub started_at: String,
+    pub completed_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchDownloadItemResult {
+    pub symbol: String,
+    pub name: Option<String>,
+    pub interval: String,
+    pub success: bool,
+    pub count: Option<usize>,
+    pub datasource_used: Option<String>,
+    pub message: String,
+}
+
+#[tauri::command]
+pub async fn batch_download_and_store(
+    state: State<'_, Arc<AppState>>,
+    request: BatchDownloadRequest,
+) -> Result<BatchDownloadResult, String> {
+    let started_at = chrono::Utc::now().to_rfc3339();
+    let mut results: Vec<BatchDownloadItemResult> = Vec::new();
+    let mut total_success = 0;
+    let mut total_failed = 0;
+    
+    let total_requested = request.symbols.len() * request.intervals.len();
+    
+    for symbol_info in &request.symbols {
+        for interval in &request.intervals {
+            let item_request = DownloadKlinesWithFallbackRequest {
+                symbol: symbol_info.symbol.clone(),
+                interval: interval.clone(),
+                start_date: request.start_date.clone(),
+                end_date: request.end_date.clone(),
+                count: request.count,
+                datasource_priority: request.datasource_priority.clone(),
+            };
+            
+            let result = if request.store_to_database {
+                download_and_store_klines_with_fallback(
+                    State::from_inner(state.inner()),
+                    item_request
+                ).await
+            } else {
+                download_klines_with_fallback(item_request).await
+            };
+            
+            match result {
+                Ok(r) => {
+                    if r.success {
+                        total_success += 1;
+                    } else {
+                        total_failed += 1;
+                    }
+                    
+                    results.push(BatchDownloadItemResult {
+                        symbol: symbol_info.symbol.clone(),
+                        name: symbol_info.name.clone(),
+                        interval: interval.clone(),
+                        success: r.success,
+                        count: r.count,
+                        datasource_used: r.datasource_used,
+                        message: r.message,
+                    });
+                }
+                Err(e) => {
+                    total_failed += 1;
+                    results.push(BatchDownloadItemResult {
+                        symbol: symbol_info.symbol.clone(),
+                        name: symbol_info.name.clone(),
+                        interval: interval.clone(),
+                        success: false,
+                        count: None,
+                        datasource_used: None,
+                        message: e,
+                    });
+                }
+            }
+        }
+    }
+    
+    let completed_at = chrono::Utc::now().to_rfc3339();
+    
+    Ok(BatchDownloadResult {
+        total_requested,
+        total_success,
+        total_failed,
+        results,
+        started_at,
+        completed_at,
+    })
+}
