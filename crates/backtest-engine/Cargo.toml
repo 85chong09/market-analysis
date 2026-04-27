@@ -1,0 +1,30 @@
+[package]
+name = "backtest-engine"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+arrow-data = { path = "../arrow-data" }
+simd-engine = { path = "../simd-engine" }
+actor-model = { path = "../actor-model" }
+shared-memory = { path = "../shared-memory" }
+mvcc = { path = "../mvcc" }
+storage = { path = "../storage" }
+
+arrow = { workspace = true }
+serde = { workspace = true }
+serde_json = "1.0.114"
+bincode = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+dashmap = { workspace = true }
+parking_lot = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+crossbeam = { workspace = true }
+rayon = { workspace = true }
+statrs = { workspace = true }
+rand = { workspace = true }
