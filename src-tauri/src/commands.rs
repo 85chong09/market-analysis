@@ -1855,13 +1855,14 @@ pub fn get_klines_data(
     }
 }
 
+use arrow::array::{Float64Array, Int64Array, StringArray, TimestampMicrosecondArray, TimestampNanosecondArray, TimestampSecondArray, UInt64Array};
+use arrow::record_batch::RecordBatch;
+
 fn read_klines_from_arrow(
     path: &std::path::Path,
     start_date: &Option<String>,
     end_date: &Option<String>,
 ) -> Result<Vec<KLineDataItem>, Box<dyn std::error::Error>> {
-    use arrow::record_batch::RecordBatch;
-    
     let mut mmap = arrow_data::MemoryMappedArrowFile::new(path)?;
     let batches = mmap.read_all_batches()?;
     
@@ -1908,8 +1909,6 @@ fn parse_batch_to_klines(
     let volume_col = volume_idx.map(|i| batch.column(i));
     let turnover_col = turnover_idx.map(|i| batch.column(i));
     
-    use arrow::array::*;
-    
     for i in 0..num_rows {
         let timestamp_str = if let Some(ts_arr) = timestamp_col.as_any().downcast_ref::<TimestampNanosecondArray>() {
             let ts = ts_arr.value(i);
@@ -1939,12 +1938,12 @@ fn parse_batch_to_klines(
         };
         
         if let Some(start) = start_date {
-            if timestamp_str < start.as_str() {
+            if timestamp_str.as_str() < start.as_str() {
                 continue;
             }
         }
         if let Some(end) = end_date {
-            if timestamp_str > end.as_str() {
+            if timestamp_str.as_str() > end.as_str() {
                 continue;
             }
         }

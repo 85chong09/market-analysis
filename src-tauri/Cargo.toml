@@ -21,6 +21,7 @@ serde_json = "1.0.116"
 dirs = "5.0.1"
 rand = { workspace = true }
 
+arrow = { workspace = true }
 arrow-data = { path = "../crates/arrow-data" }
 simd-engine = { path = "../crates/simd-engine" }
 actor-model = { path = "../crates/actor-model" }

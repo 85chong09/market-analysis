@@ -2546,6 +2546,7 @@ name = "market-analysis-tauri"
 version = "0.1.0"
 dependencies = [
  "actor-model",
+ "arrow",
  "arrow-data 0.1.0",
  "async-trait",
  "backtest-engine",
