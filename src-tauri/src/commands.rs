@@ -1957,32 +1957,24 @@ fn parse_batch_to_klines(
         
         let open = if let Some(float_arr) = open_col.as_any().downcast_ref::<Float64Array>() {
             float_arr.value(i)
-        } else if let Some(float_arr) = open_col.as_any().downcast_ref::<Float32Array>() {
-            float_arr.value(i) as f64
         } else {
             continue;
         };
         
         let high = if let Some(float_arr) = high_col.as_any().downcast_ref::<Float64Array>() {
             float_arr.value(i)
-        } else if let Some(float_arr) = high_col.as_any().downcast_ref::<Float32Array>() {
-            float_arr.value(i) as f64
         } else {
             continue;
         };
         
         let low = if let Some(float_arr) = low_col.as_any().downcast_ref::<Float64Array>() {
             float_arr.value(i)
-        } else if let Some(float_arr) = low_col.as_any().downcast_ref::<Float32Array>() {
-            float_arr.value(i) as f64
         } else {
             continue;
         };
         
         let close = if let Some(float_arr) = close_col.as_any().downcast_ref::<Float64Array>() {
             float_arr.value(i)
-        } else if let Some(float_arr) = close_col.as_any().downcast_ref::<Float32Array>() {
-            float_arr.value(i) as f64
         } else {
             continue;
         };
@@ -2000,8 +1992,6 @@ fn parse_batch_to_klines(
         let turnover = turnover_col.and_then(|col| {
             if let Some(float_arr) = col.as_any().downcast_ref::<Float64Array>() {
                 Some(float_arr.value(i))
-            } else if let Some(float_arr) = col.as_any().downcast_ref::<Float32Array>() {
-                Some(float_arr.value(i) as f64)
             } else {
                 None
             }
