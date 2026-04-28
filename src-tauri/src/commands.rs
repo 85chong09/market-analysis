@@ -1560,7 +1560,7 @@ fn parse_timestamp(ts: &str) -> chrono::DateTime<chrono::Utc> {
 
 #[tauri::command]
 pub fn get_stored_symbols(state: State<'_, Arc<AppState>>) -> Vec<StoredSymbolInfo> {
-    let mut symbols: Vec<StoredSymbolInfo> = Vec::new();
+    let mut symbol_map: std::collections::HashMap<String, StoredSymbolInfo> = std::collections::HashMap::new();
     
     let symbol_names = load_symbol_names_from_downloaded_data();
     
@@ -1623,23 +1623,32 @@ pub fn get_stored_symbols(state: State<'_, Arc<AppState>>) -> Vec<StoredSymbolIn
                         
                         let name = symbol_names.get(&base_symbol).cloned();
                         
-                        symbols.push(StoredSymbolInfo {
-                            symbol: base_symbol,
-                            name,
-                            instrument_type,
-                            intervals: intervals.iter().map(|s| s.to_string()).collect(),
-                            earliest_date: None,
-                            latest_date: None,
-                            total_records,
-                        });
+                        if let Some(existing) = symbol_map.get_mut(&base_symbol) {
+                            for interval in &intervals {
+                                if !existing.intervals.contains(interval) {
+                                    existing.intervals.push(interval.clone());
+                                }
+                            }
+                            existing.total_records += total_records;
+                        } else {
+                            symbol_map.insert(base_symbol.clone(), StoredSymbolInfo {
+                                symbol: base_symbol,
+                                name,
+                                instrument_type,
+                                intervals: intervals.iter().map(|s| s.to_string()).collect(),
+                                earliest_date: None,
+                                latest_date: None,
+                                total_records,
+                            });
+                        }
                     }
                 }
             }
         }
     }
     
+    let mut symbols: Vec<StoredSymbolInfo> = symbol_map.into_values().collect();
     symbols.sort_by(|a, b| a.symbol.cmp(&b.symbol));
-    symbols.dedup_by(|a, b| a.symbol == b.symbol);
     
     symbols
 }
@@ -1656,11 +1665,28 @@ fn parse_symbol_interval(name: &str) -> Option<(String, String)> {
 }
 
 fn estimate_record_count(path: &std::path::Path) -> usize {
-    if let Ok(metadata) = std::fs::metadata(path) {
-        let size = metadata.len();
-        (size / 100) as usize
-    } else {
-        0
+    match arrow_data::MemoryMappedArrowFile::new(path) {
+        Ok(mut mmap) => {
+            match mmap.read_all_batches() {
+                Ok(batches) => batches.iter().map(|b| b.num_rows()).sum(),
+                Err(_) => {
+                    if let Ok(metadata) = std::fs::metadata(path) {
+                        let size = metadata.len();
+                        (size / 100) as usize
+                    } else {
+                        0
+                    }
+                }
+            }
+        }
+        Err(_) => {
+            if let Ok(metadata) = std::fs::metadata(path) {
+                let size = metadata.len();
+                (size / 100) as usize
+            } else {
+                0
+            }
+        }
     }
 }
 
