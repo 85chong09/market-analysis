@@ -1356,11 +1356,32 @@ pub async fn download_klines(
     }
 }
 
+fn delete_symbol_data(
+    state: &State<'_, Arc<AppState>>,
+    symbol: &str,
+    interval: &str,
+) -> Result<(), String> {
+    let storage_symbol = format!("{}_{}", symbol, interval);
+    let data_dir = state.data_dir.join("market_data").join(&storage_symbol);
+    
+    if data_dir.exists() {
+        std::fs::remove_dir_all(&data_dir)
+            .map_err(|e| format!("删除数据目录失败: {}", e))?;
+    }
+    
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn download_and_store_klines(
     state: State<'_, Arc<AppState>>,
     request: DownloadKlinesRequest,
 ) -> Result<DownloadKlinesResult, String> {
+    let symbol = request.symbol.clone();
+    let interval = request.interval.clone();
+    
+    let integrity_check = check_existing_data_integrity(&symbol, &interval, &state);
+    
     let download_result = download_klines(request.clone()).await?;
     
     if !download_result.success {
@@ -1436,13 +1457,48 @@ pub async fn download_and_store_klines(
         });
     }
     
+    let action: String;
+    let existing_count = integrity_check.record_count;
+    
+    if integrity_check.exists && integrity_check.is_valid {
+        action = "跳过".to_string();
+        return Ok(DownloadKlinesResult {
+            success: true,
+            message: format!("数据已存在且完整 ({} 条)，跳过下载", existing_count),
+            symbol: download_result.symbol,
+            interval: download_result.interval,
+            count: Some(existing_count),
+            columns: download_result.columns,
+            data_sample: download_result.data_sample,
+            raw_output: download_result.raw_output,
+        });
+    } else {
+        action = if integrity_check.exists { "替换".to_string() } else { "插入".to_string() };
+        
+        if integrity_check.exists {
+            if let Err(e) = delete_symbol_data(&state, symbol, interval) {
+                return Ok(DownloadKlinesResult {
+                    success: false,
+                    message: format!("删除旧数据失败: {}", e),
+                    symbol: download_result.symbol,
+                    interval: download_result.interval,
+                    count: download_result.count,
+                    columns: download_result.columns,
+                    data_sample: download_result.data_sample,
+                    raw_output: download_result.raw_output,
+                });
+            }
+        }
+    }
+    
     let storage_symbol = format!("{}_{}", symbol, interval);
     
     match state.storage.store_klines(&storage_symbol, &klines) {
         Ok(_) => {
             Ok(DownloadKlinesResult {
                 success: true,
-                message: format!("成功下载并存储 {} 条数据到 {}", klines.len(), storage_symbol),
+                message: format!("[{}] 成功下载并存储 {} 条数据到 {} (原有: {} 条)", 
+                    action, klines.len(), storage_symbol, existing_count),
                 symbol: download_result.symbol,
                 interval: download_result.interval,
                 count: Some(klines.len()),
@@ -1506,6 +1562,8 @@ fn parse_timestamp(ts: &str) -> chrono::DateTime<chrono::Utc> {
 pub fn get_stored_symbols(state: State<'_, Arc<AppState>>) -> Vec<StoredSymbolInfo> {
     let mut symbols: Vec<StoredSymbolInfo> = Vec::new();
     
+    let symbol_names = load_symbol_names_from_downloaded_data();
+    
     let data_dir = state.data_dir.join("market_data");
     
     if let Ok(entries) = std::fs::read_dir(&data_dir) {
@@ -1563,9 +1621,11 @@ pub fn get_stored_symbols(state: State<'_, Arc<AppState>>) -> Vec<StoredSymbolIn
                             "Unknown".to_string()
                         };
                         
+                        let name = symbol_names.get(&base_symbol).cloned();
+                        
                         symbols.push(StoredSymbolInfo {
                             symbol: base_symbol,
-                            name: None,
+                            name,
                             instrument_type,
                             intervals: intervals.iter().map(|s| s.to_string()).collect(),
                             earliest_date: None,
@@ -1602,6 +1662,480 @@ fn estimate_record_count(path: &std::path::Path) -> usize {
     } else {
         0
     }
+}
+
+fn load_symbol_names_from_downloaded_data() -> std::collections::HashMap<String, String> {
+    let mut names = std::collections::HashMap::new();
+    
+    if let Some(data_dir) = find_downloaded_data_dir() {
+        let summary_file = data_dir.join("download_summary.json");
+        if summary_file.exists() {
+            if let Ok(content) = std::fs::read_to_string(&summary_file) {
+                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
+                    if let Some(results) = json.get("results").and_then(|v| v.as_array()) {
+                        for result in results {
+                            if let Some(symbol) = result.get("symbol").and_then(|v| v.as_str()) {
+                                if let Some(name) = result.get("name").and_then(|v| v.as_str()) {
+                                    names.insert(symbol.to_string(), name.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        if let Ok(entries) = std::fs::read_dir(&data_dir) {
+            for entry in entries.flatten() {
+                if let Ok(file_type) = entry.file_type() {
+                    if file_type.is_file() {
+                        let file_name = entry.file_name().to_string_lossy().to_string();
+                        if file_name.ends_with(".json") && file_name != "download_summary.json" {
+                            if let Ok(content) = std::fs::read_to_string(entry.path()) {
+                                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
+                                    if let Some(symbol) = json.get("symbol").and_then(|v| v.as_str()) {
+                                        if let Some(name) = json.get("symbol_name").and_then(|v| v.as_str()) {
+                                            if !names.contains_key(symbol) {
+                                                names.insert(symbol.to_string(), name.to_string());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    names
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeleteSymbolResult {
+    pub success: bool,
+    pub message: String,
+    pub symbol: String,
+    pub deleted_intervals: Vec<String>,
+}
+
+#[tauri::command]
+pub fn delete_stored_symbol(
+    state: State<'_, Arc<AppState>>,
+    symbol: String,
+) -> DeleteSymbolResult {
+    let data_dir = state.data_dir.join("market_data");
+    let mut deleted_intervals = Vec::new();
+    
+    if let Ok(entries) = std::fs::read_dir(&data_dir) {
+        for entry in entries.flatten() {
+            if let Ok(file_type) = entry.file_type() {
+                if file_type.is_dir() {
+                    let dir_name = entry.file_name().to_string_lossy().to_string();
+                    
+                    if let Some((s, interval)) = parse_symbol_interval(&dir_name) {
+                        if s == symbol {
+                            let dir_path = entry.path();
+                            
+                            match std::fs::remove_dir_all(&dir_path) {
+                                Ok(_) => {
+                                    deleted_intervals.push(interval);
+                                }
+                                Err(e) => {
+                                    return DeleteSymbolResult {
+                                        success: false,
+                                        message: format!("删除数据失败: {}", e),
+                                        symbol: symbol.clone(),
+                                        deleted_intervals,
+                                    };
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    if deleted_intervals.is_empty() {
+        DeleteSymbolResult {
+            success: false,
+            message: format!("未找到标的 {} 的数据", symbol),
+            symbol,
+            deleted_intervals,
+        }
+    } else {
+        DeleteSymbolResult {
+            success: true,
+            message: format!("成功删除标的 {} 的 {} 个周期数据", symbol, deleted_intervals.len()),
+            symbol,
+            deleted_intervals,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GetKlinesRequest {
+    pub symbol: String,
+    pub interval: String,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GetKlinesResult {
+    pub success: bool,
+    pub message: String,
+    pub symbol: String,
+    pub interval: String,
+    pub count: usize,
+    pub data: Vec<KLineDataItem>,
+}
+
+#[tauri::command]
+pub fn get_klines_data(
+    state: State<'_, Arc<AppState>>,
+    request: GetKlinesRequest,
+) -> GetKlinesResult {
+    let storage_symbol = format!("{}_{}", request.symbol, request.interval);
+    
+    let data_dir = state.data_dir.join("market_data").join(&storage_symbol);
+    
+    if !data_dir.exists() {
+        return GetKlinesResult {
+            success: false,
+            message: format!("未找到标的 {} (周期 {}) 的数据", request.symbol, request.interval),
+            symbol: request.symbol,
+            interval: request.interval,
+            count: 0,
+            data: vec![],
+        };
+    }
+    
+    let mut all_klines = Vec::new();
+    
+    if let Ok(year_entries) = std::fs::read_dir(&data_dir) {
+        for year_entry in year_entries.flatten() {
+            if let Ok(ft) = year_entry.file_type() {
+                if ft.is_dir() {
+                    if let Ok(month_entries) = std::fs::read_dir(year_entry.path()) {
+                        for month_entry in month_entries.flatten() {
+                            if let Ok(mft) = month_entry.file_type() {
+                                if mft.is_dir() {
+                                    let arrow_file = month_entry.path().join("data.arrow");
+                                    if arrow_file.exists() {
+                                        match read_klines_from_arrow(&arrow_file, &request.start_date, &request.end_date) {
+                                            Ok(mut klines) => {
+                                                all_klines.append(&mut klines);
+                                            }
+                                            Err(e) => {
+                                                eprintln!("读取Arrow文件失败: {}", e);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    all_klines.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
+    
+    GetKlinesResult {
+        success: true,
+        message: format!("成功获取 {} 条数据", all_klines.len()),
+        symbol: request.symbol,
+        interval: request.interval,
+        count: all_klines.len(),
+        data: all_klines,
+    }
+}
+
+fn read_klines_from_arrow(
+    path: &std::path::Path,
+    start_date: &Option<String>,
+    end_date: &Option<String>,
+) -> Result<Vec<KLineDataItem>, Box<dyn std::error::Error>> {
+    use arrow::record_batch::RecordBatch;
+    
+    let mut mmap = arrow_data::MemoryMappedArrowFile::new(path)?;
+    let batches = mmap.read_all_batches()?;
+    
+    let mut klines = Vec::new();
+    
+    for batch in batches {
+        if let Some(parsed) = parse_batch_to_klines(&batch, start_date, end_date) {
+            klines.extend(parsed);
+        }
+    }
+    
+    Ok(klines)
+}
+
+fn parse_batch_to_klines(
+    batch: &RecordBatch,
+    start_date: &Option<String>,
+    end_date: &Option<String>,
+) -> Option<Vec<KLineDataItem>> {
+    let mut results = Vec::new();
+    
+    let num_rows = batch.num_rows();
+    if num_rows == 0 {
+        return None;
+    }
+    
+    let schema = batch.schema();
+    
+    let timestamp_idx = schema.index_of("timestamp").ok()?;
+    let symbol_idx = schema.index_of("symbol").ok()?;
+    let open_idx = schema.index_of("open").ok()?;
+    let high_idx = schema.index_of("high").ok()?;
+    let low_idx = schema.index_of("low").ok()?;
+    let close_idx = schema.index_of("close").ok()?;
+    let volume_idx = schema.index_of("volume").ok();
+    let turnover_idx = schema.index_of("turnover").ok();
+    
+    let timestamp_col = batch.column(timestamp_idx);
+    let symbol_col = batch.column(symbol_idx);
+    let open_col = batch.column(open_idx);
+    let high_col = batch.column(high_idx);
+    let low_col = batch.column(low_idx);
+    let close_col = batch.column(close_idx);
+    let volume_col = volume_idx.map(|i| batch.column(i));
+    let turnover_col = turnover_idx.map(|i| batch.column(i));
+    
+    use arrow::array::*;
+    
+    for i in 0..num_rows {
+        let timestamp_str = if let Some(ts_arr) = timestamp_col.as_any().downcast_ref::<TimestampNanosecondArray>() {
+            let ts = ts_arr.value(i);
+            if let Some(dt) = chrono::DateTime::from_timestamp_nanos(ts).into() {
+                dt.format("%Y-%m-%d %H:%M:%S").to_string()
+            } else {
+                continue;
+            }
+        } else if let Some(ts_arr) = timestamp_col.as_any().downcast_ref::<TimestampMicrosecondArray>() {
+            let ts = ts_arr.value(i);
+            if let Some(dt) = chrono::DateTime::from_timestamp_micros(ts) {
+                dt.format("%Y-%m-%d %H:%M:%S").to_string()
+            } else {
+                continue;
+            }
+        } else if let Some(ts_arr) = timestamp_col.as_any().downcast_ref::<TimestampSecondArray>() {
+            let ts = ts_arr.value(i);
+            if let Some(dt) = chrono::DateTime::from_timestamp(ts, 0) {
+                dt.format("%Y-%m-%d %H:%M:%S").to_string()
+            } else {
+                continue;
+            }
+        } else if let Some(str_arr) = timestamp_col.as_any().downcast_ref::<StringArray>() {
+            str_arr.value(i).to_string()
+        } else {
+            continue;
+        };
+        
+        if let Some(start) = start_date {
+            if timestamp_str < start.as_str() {
+                continue;
+            }
+        }
+        if let Some(end) = end_date {
+            if timestamp_str > end.as_str() {
+                continue;
+            }
+        }
+        
+        let symbol = if let Some(str_arr) = symbol_col.as_any().downcast_ref::<StringArray>() {
+            str_arr.value(i).to_string()
+        } else {
+            continue;
+        };
+        
+        let open = if let Some(float_arr) = open_col.as_any().downcast_ref::<Float64Array>() {
+            float_arr.value(i)
+        } else if let Some(float_arr) = open_col.as_any().downcast_ref::<Float32Array>() {
+            float_arr.value(i) as f64
+        } else {
+            continue;
+        };
+        
+        let high = if let Some(float_arr) = high_col.as_any().downcast_ref::<Float64Array>() {
+            float_arr.value(i)
+        } else if let Some(float_arr) = high_col.as_any().downcast_ref::<Float32Array>() {
+            float_arr.value(i) as f64
+        } else {
+            continue;
+        };
+        
+        let low = if let Some(float_arr) = low_col.as_any().downcast_ref::<Float64Array>() {
+            float_arr.value(i)
+        } else if let Some(float_arr) = low_col.as_any().downcast_ref::<Float32Array>() {
+            float_arr.value(i) as f64
+        } else {
+            continue;
+        };
+        
+        let close = if let Some(float_arr) = close_col.as_any().downcast_ref::<Float64Array>() {
+            float_arr.value(i)
+        } else if let Some(float_arr) = close_col.as_any().downcast_ref::<Float32Array>() {
+            float_arr.value(i) as f64
+        } else {
+            continue;
+        };
+        
+        let volume = volume_col.and_then(|col| {
+            if let Some(int_arr) = col.as_any().downcast_ref::<Int64Array>() {
+                Some(int_arr.value(i) as u64)
+            } else if let Some(int_arr) = col.as_any().downcast_ref::<UInt64Array>() {
+                Some(int_arr.value(i))
+            } else {
+                None
+            }
+        }).unwrap_or(0);
+        
+        let turnover = turnover_col.and_then(|col| {
+            if let Some(float_arr) = col.as_any().downcast_ref::<Float64Array>() {
+                Some(float_arr.value(i))
+            } else if let Some(float_arr) = col.as_any().downcast_ref::<Float32Array>() {
+                Some(float_arr.value(i) as f64)
+            } else {
+                None
+            }
+        });
+        
+        results.push(KLineDataItem {
+            timestamp: timestamp_str,
+            symbol,
+            open,
+            high,
+            low,
+            close,
+            volume,
+            turnover,
+        });
+    }
+    
+    if results.is_empty() {
+        None
+    } else {
+        Some(results)
+    }
+}
+
+fn check_existing_data_integrity(
+    symbol: &str,
+    interval: &str,
+    state: &State<'_, Arc<AppState>>,
+) -> DataIntegrityCheck {
+    let storage_symbol = format!("{}_{}", symbol, interval);
+    let data_dir = state.data_dir.join("market_data").join(&storage_symbol);
+    
+    if !data_dir.exists() {
+        return DataIntegrityCheck {
+            exists: false,
+            is_valid: false,
+            record_count: 0,
+            message: "数据不存在".to_string(),
+        };
+    }
+    
+    let mut total_records = 0;
+    let mut has_error = false;
+    
+    if let Ok(year_entries) = std::fs::read_dir(&data_dir) {
+        for year_entry in year_entries.flatten() {
+            if let Ok(ft) = year_entry.file_type() {
+                if ft.is_dir() {
+                    if let Ok(month_entries) = std::fs::read_dir(year_entry.path()) {
+                        for month_entry in month_entries.flatten() {
+                            if let Ok(mft) = month_entry.file_type() {
+                                if mft.is_dir() {
+                                    let arrow_file = month_entry.path().join("data.arrow");
+                                    if arrow_file.exists() {
+                                        match check_arrow_file_integrity(&arrow_file) {
+                                            Ok((valid, count)) => {
+                                                total_records += count;
+                                                if !valid {
+                                                    has_error = true;
+                                                }
+                                            }
+                                            Err(_) => {
+                                                has_error = true;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    DataIntegrityCheck {
+        exists: true,
+        is_valid: !has_error && total_records > 0,
+        record_count: total_records,
+        message: if has_error {
+            "数据存在异常".to_string()
+        } else if total_records == 0 {
+            "数据为空".to_string()
+        } else {
+            "数据完整".to_string()
+        },
+    }
+}
+
+fn check_arrow_file_integrity(
+    path: &std::path::Path,
+) -> Result<(bool, usize), Box<dyn std::error::Error>> {
+    let mut mmap = arrow_data::MemoryMappedArrowFile::new(path)?;
+    let batches = mmap.read_all_batches()?;
+    
+    let mut total_records = 0;
+    let mut is_valid = true;
+    
+    for batch in &batches {
+        total_records += batch.num_rows();
+        
+        let schema = batch.schema();
+        
+        if schema.index_of("timestamp").is_err() 
+            || schema.index_of("symbol").is_err()
+            || schema.index_of("open").is_err()
+            || schema.index_of("high").is_err()
+            || schema.index_of("low").is_err()
+            || schema.index_of("close").is_err() {
+            is_valid = false;
+            break;
+        }
+    }
+    
+    Ok((is_valid, total_records))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct DataIntegrityCheck {
+    exists: bool,
+    is_valid: bool,
+    record_count: usize,
+    message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IncrementalDownloadResult {
+    pub success: bool,
+    pub message: String,
+    pub symbol: String,
+    pub interval: String,
+    pub action: String,
+    pub record_count: usize,
+    pub existing_count: usize,
 }
 
 const DATASOURCE_PRIORITY: &[&str] = &["baostock", "akshare", "ashare"];
@@ -1732,6 +2266,11 @@ pub async fn download_and_store_klines_with_fallback(
     state: State<'_, Arc<AppState>>,
     request: DownloadKlinesWithFallbackRequest,
 ) -> Result<DownloadKlinesWithFallbackResult, String> {
+    let symbol = request.symbol.clone();
+    let interval = request.interval.clone();
+    
+    let integrity_check = check_existing_data_integrity(&symbol, &interval, &state);
+    
     let download_result = download_klines_with_fallback(request.clone()).await?;
     
     if !download_result.success {
@@ -1813,15 +2352,54 @@ pub async fn download_and_store_klines_with_fallback(
         });
     }
     
+    let existing_count = integrity_check.record_count;
+    
+    if integrity_check.exists && integrity_check.is_valid {
+        return Ok(DownloadKlinesWithFallbackResult {
+            success: true,
+            message: format!("数据已存在且完整 ({} 条)，跳过下载", existing_count),
+            symbol: download_result.symbol,
+            interval: download_result.interval,
+            count: Some(existing_count),
+            datasource_used: download_result.datasource_used,
+            fallback_attempts: download_result.fallback_attempts,
+            columns: download_result.columns,
+            data_sample: download_result.data_sample,
+            raw_output: download_result.raw_output,
+            errors: download_result.errors,
+        });
+    }
+    
+    let action = if integrity_check.exists { "替换" } else { "插入" };
+    
+    if integrity_check.exists {
+        if let Err(e) = delete_symbol_data(&state, symbol, interval) {
+            return Ok(DownloadKlinesWithFallbackResult {
+                success: false,
+                message: format!("删除旧数据失败: {}", e),
+                symbol: download_result.symbol,
+                interval: download_result.interval,
+                count: download_result.count,
+                datasource_used: download_result.datasource_used,
+                fallback_attempts: download_result.fallback_attempts,
+                columns: download_result.columns,
+                data_sample: download_result.data_sample,
+                raw_output: download_result.raw_output,
+                errors: download_result.errors,
+            });
+        }
+    }
+    
     let storage_symbol = format!("{}_{}", symbol, interval);
     
     match state.storage.store_klines(&storage_symbol, &klines) {
         Ok(_) => {
             Ok(DownloadKlinesWithFallbackResult {
                 success: true,
-                message: format!("成功下载并存储 {} 条数据到 {} (数据源: {})", 
-                    klines.len(), storage_symbol, 
-                    download_result.datasource_used.as_ref().unwrap_or(&"unknown".to_string())),
+                message: format!("[{}] 成功下载并存储 {} 条数据到 {} (数据源: {}, 原有: {} 条)", 
+                    action, klines.len(), storage_symbol, 
+                    download_result.datasource_used.as_ref().unwrap_or(&"unknown".to_string()),
+                    existing_count),
                 symbol: download_result.symbol,
                 interval: download_result.interval,
                 count: Some(klines.len()),

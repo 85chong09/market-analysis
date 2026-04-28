@@ -2568,6 +2568,104 @@
         </div>
     </div>
     
+    <div id="modal-view-klines" class="modal-overlay hidden">
+        <div class="modal" style="max-width: 900px; max-height: 85vh;">
+            <div class="modal-header">
+                <h3 id="kline-modal-title">K线图 - 加载中...</h3>
+                <button class="modal-close" onclick="closeKlineModal()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body" style="padding: 16px;">
+                <div class="flex gap-2 mb-4" style="flex-wrap: wrap;">
+                    <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label class="form-label">标的</label>
+                        <input type="text" class="form-input" id="kline-symbol" readonly style="background-color: var(--bg-dark);">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label class="form-label">周期</label>
+                        <select class="form-select" id="kline-interval" onchange="loadKlinesData()">
+                            <option value="1d">日线</option>
+                            <option value="1h">1小时</option>
+                            <option value="30min">30分钟</option>
+                            <option value="15min">15分钟</option>
+                            <option value="5min">5分钟</option>
+                            <option value="1min">1分钟</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label class="form-label">开始日期</label>
+                        <input type="date" class="form-input" id="kline-start-date" onchange="loadKlinesData()">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+                        <label class="form-label">结束日期</label>
+                        <input type="date" class="form-input" id="kline-end-date" onchange="loadKlinesData()">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; flex: 0 0 auto; display: flex; align-items: flex-end;">
+                        <button class="btn btn-secondary btn-sm" onclick="loadKlinesData()">刷新</button>
+                    </div>
+                </div>
+                
+                <div id="kline-chart-container" class="chart-container" style="height: 400px; position: relative;">
+                    <canvas id="kline-canvas"></canvas>
+                    <div id="kline-loading" class="flex justify-center items-center" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(15, 23, 42, 0.8);">
+                        <div class="loading-spinner" style="width: 40px; height: 40px;"></div>
+                        <span style="margin-left: 12px; color: var(--text-secondary);">加载数据中...</span>
+                    </div>
+                    <div id="kline-empty" class="hidden flex flex-col justify-center items-center" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity: 0.5; margin-bottom: 12px;">
+                            <path d="M4 7V4a2 2 0 0 1 2-2h5.586c.53 0 1.039.214 1.414.586l5.414 5.414a2 2 0 0 1 .586 1.414V20a2 2 0 0 1-2 2h-9.586A2 2 0 0 1 6 19.586V12"></path>
+                        </svg>
+                        <p style="color: var(--text-secondary);">暂无数据</p>
+                    </div>
+                </div>
+                
+                <div class="mt-4 grid grid-cols-4 gap-4">
+                    <div class="stat-card">
+                        <p class="stat-card-label">开盘价</p>
+                        <p class="stat-card-value" id="kline-info-open">-</p>
+                    </div>
+                    <div class="stat-card">
+                        <p class="stat-card-label">最高价</p>
+                        <p class="stat-card-value" id="kline-info-high">-</p>
+                    </div>
+                    <div class="stat-card">
+                        <p class="stat-card-label">最低价</p>
+                        <p class="stat-card-value" id="kline-info-low">-</p>
+                    </div>
+                    <div class="stat-card">
+                        <p class="stat-card-label">收盘价</p>
+                        <p class="stat-card-value" id="kline-info-close">-</p>
+                    </div>
+                </div>
+                
+                <div class="card mt-4" style="padding: 12px; max-height: 200px; overflow-y: auto;">
+                    <table class="table" style="font-size: 12px;">
+                        <thead>
+                            <tr>
+                                <th style="padding: 8px;">时间</th>
+                                <th style="padding: 8px;">开盘</th>
+                                <th style="padding: 8px;">最高</th>
+                                <th style="padding: 8px;">最低</th>
+                                <th style="padding: 8px;">收盘</th>
+                                <th style="padding: 8px;">成交量</th>
+                                <th style="padding: 8px;">涨跌</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kline-table-body">
+                            <tr>
+                                <td colspan="7" class="text-center" style="padding: 20px; color: var(--text-secondary);">暂无数据</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <script>
         let currentDatasourceTab = 'backtest';
         let currentDetailTab = 'overview';
@@ -2680,7 +2778,8 @@
             
             if (searchText) {
                 filteredData = filteredData.filter(s => 
-                    s.symbol.toLowerCase().includes(searchText)
+                    s.symbol.toLowerCase().includes(searchText) ||
+                    (s.name && s.name.toLowerCase().includes(searchText))
                 );
             }
             
@@ -2709,7 +2808,10 @@
             
             tbody.innerHTML = filteredData.map(symbol => `
                 <tr>
-                    <td><strong>${symbol.symbol}</strong></td>
+                    <td>
+                        <strong>${symbol.symbol}</strong>
+                        ${symbol.name ? `<span style="color: var(--text-secondary); margin-left: 8px; font-size: 13px;">${symbol.name}</span>` : ''}
+                    </td>
                     <td>
                         <span class="badge ${symbol.instrument_type === 'Fund' ? 'badge-primary' : 'badge-secondary'}">
                             ${symbol.instrument_type === 'Fund' ? '基金/ETF' : '股票'}
@@ -2724,7 +2826,8 @@
                     </td>
                     <td>${formatNumber(symbol.total_records || 0)} 条</td>
                     <td>
-                        <button class="btn btn-sm btn-secondary" onclick="viewSymbolData('${symbol.symbol}')">查看</button>
+                        <button class="btn btn-sm btn-secondary" onclick="viewSymbolData('${symbol.symbol}', ${JSON.stringify(symbol.name || 'null')}, ${JSON.stringify(symbol.intervals || [])})">查看</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteSymbolData('${symbol.symbol}', ${JSON.stringify(symbol.name || 'null')})" style="margin-left: 4px;">删除</button>
                     </td>
                 </tr>
             `).join('');
@@ -2739,8 +2842,275 @@
             return num.toString();
         }
         
-        function viewSymbolData(symbol) {
-            showToast('查看数据功能开发中', 'info');
+        let currentViewSymbol = null;
+        let currentViewName = null;
+        let currentViewIntervals = [];
+        let currentKlineData = [];
+        
+        function viewSymbolData(symbol, name, intervals) {
+            currentViewSymbol = symbol;
+            currentViewName = name;
+            currentViewIntervals = intervals || [];
+            
+            const title = name ? `${symbol} - ${name}` : symbol;
+            document.getElementById('kline-modal-title').textContent = `K线图 - ${title}`;
+            document.getElementById('kline-symbol').value = title;
+            
+            const intervalSelect = document.getElementById('kline-interval');
+            intervalSelect.innerHTML = '';
+            
+            const intervalMap = {
+                '1d': '日线',
+                '1h': '1小时',
+                '30min': '30分钟',
+                '15min': '15分钟',
+                '5min': '5分钟',
+                '1min': '1分钟'
+            };
+            
+            const availableIntervals = currentViewIntervals.length > 0 ? currentViewIntervals : ['1d'];
+            availableIntervals.forEach(iv => {
+                const option = document.createElement('option');
+                option.value = iv;
+                option.textContent = intervalMap[iv] || iv;
+                intervalSelect.appendChild(option);
+            });
+            
+            const endDate = new Date();
+            const startDate = new Date();
+            startDate.setDate(startDate.getDate() - 90);
+            
+            document.getElementById('kline-start-date').value = startDate.toISOString().split('T')[0];
+            document.getElementById('kline-end-date').value = endDate.toISOString().split('T')[0];
+            
+            document.getElementById('kline-loading').classList.remove('hidden');
+            document.getElementById('kline-empty').classList.add('hidden');
+            document.getElementById('modal-view-klines').classList.remove('hidden');
+            
+            loadKlinesData();
+        }
+        
+        function closeKlineModal() {
+            document.getElementById('modal-view-klines').classList.add('hidden');
+            currentViewSymbol = null;
+            currentViewName = null;
+            currentViewIntervals = [];
+            currentKlineData = [];
+        }
+        
+        async function loadKlinesData() {
+            if (!currentViewSymbol) return;
+            
+            const interval = document.getElementById('kline-interval').value;
+            const startDate = document.getElementById('kline-start-date').value || null;
+            const endDate = document.getElementById('kline-end-date').value || null;
+            
+            document.getElementById('kline-loading').classList.remove('hidden');
+            document.getElementById('kline-empty').classList.add('hidden');
+            
+            try {
+                const request = {
+                    symbol: currentViewSymbol,
+                    interval: interval,
+                    start_date: startDate,
+                    end_date: endDate
+                };
+                
+                const result = await invokeBackend('get_klines_data', { request });
+                
+                if (result && result.success && result.data && result.data.length > 0) {
+                    currentKlineData = result.data;
+                    document.getElementById('kline-loading').classList.add('hidden');
+                    document.getElementById('kline-empty').classList.add('hidden');
+                    
+                    drawKlineChart();
+                    updateKlineTable();
+                    updateKlineInfo();
+                } else {
+                    currentKlineData = [];
+                    document.getElementById('kline-loading').classList.add('hidden');
+                    document.getElementById('kline-empty').classList.remove('hidden');
+                    
+                    const tableBody = document.getElementById('kline-table-body');
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="text-center" style="padding: 20px; color: var(--text-secondary);">暂无数据</td>
+                        </tr>
+                    `;
+                    
+                    document.getElementById('kline-info-open').textContent = '-';
+                    document.getElementById('kline-info-high').textContent = '-';
+                    document.getElementById('kline-info-low').textContent = '-';
+                    document.getElementById('kline-info-close').textContent = '-';
+                    
+                    showToast(result?.message || '暂无数据', 'warning');
+                }
+            } catch (error) {
+                console.error('Failed to load klines data:', error);
+                document.getElementById('kline-loading').classList.add('hidden');
+                document.getElementById('kline-empty').classList.remove('hidden');
+                showToast('加载数据失败: ' + error.message, 'error');
+            }
+        }
+        
+        function drawKlineChart() {
+            const canvas = document.getElementById('kline-canvas');
+            if (!canvas || currentKlineData.length === 0) return;
+            
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth - 32;
+            canvas.height = container.clientHeight - 32;
+            
+            const ctx = canvas.getContext('2d');
+            const data = currentKlineData.slice(-100);
+            
+            if (data.length === 0) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            let minPrice = Infinity, maxPrice = -Infinity;
+            data.forEach(d => {
+                minPrice = Math.min(minPrice, d.low);
+                maxPrice = Math.max(maxPrice, d.high);
+            });
+            
+            const priceRange = maxPrice - minPrice;
+            const padding = { top: 30, right: 60, bottom: 40, left: 60 };
+            const chartWidth = canvas.width - padding.left - padding.right;
+            const chartHeight = canvas.height - padding.top - padding.bottom;
+            
+            const candleWidth = Math.max(2, (chartWidth / data.length) * 0.6);
+            const gapWidth = (chartWidth / data.length) * 0.4;
+            
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+            ctx.lineWidth = 1;
+            
+            for (let i = 0; i <= 5; i++) {
+                const y = padding.top + (chartHeight / 5) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding.left, y);
+                ctx.lineTo(canvas.width - padding.right, y);
+                ctx.stroke();
+                
+                const price = maxPrice - (priceRange / 5) * i;
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+                ctx.font = '11px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(price.toFixed(2), padding.left - 8, y + 4);
+            }
+            
+            for (let i = 0; i < data.length; i += Math.max(1, Math.floor(data.length / 6))) {
+                const x = padding.left + (candleWidth + gapWidth) * i + candleWidth / 2;
+                const label = data[i].timestamp.split(' ')[0];
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(label, x, canvas.height - padding.bottom + 15);
+            }
+            
+            data.forEach((d, i) => {
+                const x = padding.left + (candleWidth + gapWidth) * i;
+                const openY = padding.top + (1 - (d.open - minPrice) / priceRange) * chartHeight;
+                const closeY = padding.top + (1 - (d.close - minPrice) / priceRange) * chartHeight;
+                const highY = padding.top + (1 - (d.high - minPrice) / priceRange) * chartHeight;
+                const lowY = padding.top + (1 - (d.low - minPrice) / priceRange) * chartHeight;
+                
+                const isUp = d.close >= d.open;
+                const color = isUp ? '#10b981' : '#ef4444';
+                
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x + candleWidth / 2, highY);
+                ctx.lineTo(x + candleWidth / 2, lowY);
+                ctx.stroke();
+                
+                ctx.fillStyle = color;
+                const bodyTop = Math.min(openY, closeY);
+                const bodyHeight = Math.max(1, Math.abs(closeY - openY));
+                
+                if (isUp) {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, bodyTop, candleWidth - 1, bodyHeight);
+                } else {
+                    ctx.fillRect(x, bodyTop, candleWidth, bodyHeight);
+                }
+            });
+        }
+        
+        function updateKlineTable() {
+            const tableBody = document.getElementById('kline-table-body');
+            const data = currentKlineData.slice().reverse().slice(0, 50);
+            
+            if (data.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center" style="padding: 20px; color: var(--text-secondary);">暂无数据</td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tableBody.innerHTML = data.map((d, index) => {
+                const prevClose = index < data.length - 1 ? data[index + 1].close : d.open;
+                const change = d.close - prevClose;
+                const changePercent = prevClose !== 0 ? ((change / prevClose) * 100).toFixed(2) : '0.00';
+                const isUp = change >= 0;
+                const changeColor = isUp ? 'var(--success)' : 'var(--danger)';
+                const changePrefix = isUp ? '+' : '';
+                
+                return `
+                    <tr>
+                        <td style="padding: 6px 12px;">${d.timestamp}</td>
+                        <td style="padding: 6px 12px;">${d.open.toFixed(2)}</td>
+                        <td style="padding: 6px 12px;">${d.high.toFixed(2)}</td>
+                        <td style="padding: 6px 12px;">${d.low.toFixed(2)}</td>
+                        <td style="padding: 6px 12px; color: ${changeColor};">${d.close.toFixed(2)}</td>
+                        <td style="padding: 6px 12px;">${formatNumber(d.volume || 0)}</td>
+                        <td style="padding: 6px 12px; color: ${changeColor};">${changePrefix}${changePercent}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        function updateKlineInfo() {
+            if (currentKlineData.length === 0) {
+                document.getElementById('kline-info-open').textContent = '-';
+                document.getElementById('kline-info-high').textContent = '-';
+                document.getElementById('kline-info-low').textContent = '-';
+                document.getElementById('kline-info-close').textContent = '-';
+                return;
+            }
+            
+            const lastData = currentKlineData[currentKlineData.length - 1];
+            
+            document.getElementById('kline-info-open').textContent = lastData.open.toFixed(2);
+            document.getElementById('kline-info-high').textContent = lastData.high.toFixed(2);
+            document.getElementById('kline-info-low').textContent = lastData.low.toFixed(2);
+            document.getElementById('kline-info-close').textContent = lastData.close.toFixed(2);
+        }
+        
+        async function deleteSymbolData(symbol, name) {
+            const displayName = name ? `${symbol} (${name})` : symbol;
+            
+            if (!confirm(`确定要删除标的 ${displayName} 的所有数据吗？此操作不可恢复。`)) {
+                return;
+            }
+            
+            try {
+                const result = await invokeBackend('delete_stored_symbol', { symbol });
+                
+                if (result && result.success) {
+                    showToast(`成功删除标的 ${displayName} 的数据`, 'success');
+                    refreshDataList();
+                } else {
+                    showToast(result?.message || '删除失败', 'error');
+                }
+            } catch (error) {
+                console.error('Failed to delete symbol data:', error);
+                showToast('删除失败: ' + error.message, 'error');
+            }
         }
         
         let isDownloading = false;

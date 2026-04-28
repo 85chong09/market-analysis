@@ -67,6 +67,8 @@ fn main() {
             download_klines,
             download_and_store_klines,
             get_stored_symbols,
+            delete_stored_symbol,
+            get_klines_data,
             download_klines_with_fallback,
             download_and_store_klines_with_fallback,
             batch_download_and_store,
